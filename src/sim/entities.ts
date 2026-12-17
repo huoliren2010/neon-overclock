@@ -80,10 +80,13 @@ export interface PlayerProjectile extends Poolable {
   lastHitEnemyUid: number;
 }
 
+export type EnemyBulletVisualKind = 'lance' | 'saw_disc' | 'void_orb';
+
 export interface EnemyBullet extends Poolable {
   uid: number;
   sourceArchetype: EnemyArchetypeId;
   sourceName: string;
+  visualKind: EnemyBulletVisualKind;
   x: number;
   z: number;
   vx: number;
@@ -102,7 +105,11 @@ export type HazardKind =
   | 'specter_singularity'
   | 'prism_orbital'
   | 'boss_shockwave'
-  | 'weaver_laser';
+  | 'weaver_laser'
+  | 'mortar_strike'
+  | 'magma_pool'
+  | 'pulsar_charge'
+  | 'phantom_sigil';
 
 export interface HazardZone extends Poolable {
   kind: HazardKind;

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 export type ModelKey =
   | 'striker_zero'
@@ -12,6 +13,9 @@ export type ModelKey =
   | 'enemy_cube'
   | 'enemy_interceptor'
   | 'enemy_weaver'
+  | 'enemy_mortar'
+  | 'enemy_pulsar'
+  | 'enemy_phantom'
   | 'boss_omega'
   | 'prop_crate'
   | 'prop_holo_cache'
@@ -22,7 +26,19 @@ export interface SubMeshPart {
   geometry: THREE.BufferGeometry;
   material: THREE.MeshStandardMaterial;
   localMatrix: THREE.Matrix4;
+  isIdentityLocal?: boolean;
 }
+
+const ANIMATED_INSTANCED_NODES = new Set<string>([
+  'inner_core',
+  'weaver_core',
+  'pulsar_coil',
+  'central_core',
+  'mortar_cannon',
+  'magma_core',
+  'scythe_l',
+  'scythe_r',
+]);
 
 export interface LoadedModelAsset {
   key: ModelKey;
@@ -38,14 +54,15 @@ interface ModelSpec {
   targetHeight?: number;
   targetSpan?: number;
   isEnemy: boolean;
+  isHero?: boolean;
   hostileColorHex?: number;
   secondaryHostileHex?: number;
 }
 
 const MODEL_SPECS: Record<ModelKey, ModelSpec> = {
-  striker_zero: { path: 'models/striker_zero.glb', targetHeight: 2.02, isEnemy: false },
-  striker_prism: { path: 'models/striker_prism.glb', targetHeight: 2.06, isEnemy: false },
-  striker_specter: { path: 'models/striker_specter.glb', targetHeight: 1.98, isEnemy: false },
+  striker_zero: { path: 'models/striker_zero.glb', targetHeight: 2.38, isEnemy: false, isHero: true },
+  striker_prism: { path: 'models/striker_prism.glb', targetHeight: 2.42, isEnemy: false, isHero: true },
+  striker_specter: { path: 'models/striker_specter.glb', targetHeight: 2.34, isEnemy: false, isHero: true },
   drone_bit: { path: 'models/drone_bit.glb', targetSpan: 0.78, isEnemy: false },
   enemy_crawler: {
     path: 'models/enemy_crawler.glb',
@@ -85,6 +102,25 @@ const MODEL_SPECS: Record<ModelKey, ModelSpec> = {
     hostileColorHex: 0xff1744,
     secondaryHostileHex: 0xff2a6d,
   },
+  enemy_mortar: {
+    path: 'models/enemy_mortar.glb',
+    targetSpan: 1.98,
+    isEnemy: true,
+    hostileColorHex: 0xff1744,
+  },
+  enemy_pulsar: {
+    path: 'models/enemy_pulsar.glb',
+    targetHeight: 1.85,
+    isEnemy: true,
+    hostileColorHex: 0xff1e56,
+    secondaryHostileHex: 0xff2a6d,
+  },
+  enemy_phantom: {
+    path: 'models/enemy_phantom.glb',
+    targetHeight: 2.08,
+    isEnemy: true,
+    hostileColorHex: 0xff1744,
+  },
   boss_omega: {
     path: 'models/boss_omega.glb',
     targetSpan: 5.45,
@@ -110,7 +146,8 @@ const HOSTILE_MAT_KEYWORDS = [
 
 function calibrateMaterial(
   srcMat: THREE.Material,
-  spec: ModelSpec
+  spec: ModelSpec,
+  key: ModelKey
 ): THREE.MeshStandardMaterial {
   const std =
     srcMat instanceof THREE.MeshStandardMaterial
@@ -155,16 +192,32 @@ function calibrateMaterial(
       }
       std.emissiveIntensity = 0;
     }
+  } else if (spec.isHero) {
+    if (emLum > 0.08) {
+      // Crisp saturated glowing trims & visors without diffuse white wash-out or HDR bloom blowout
+      std.color.multiplyScalar(0.16);
+      std.emissiveIntensity = 1.25;
+      std.roughness = 0.28;
+      std.metalness = 0.2;
+      std.envMapIntensity = 0.35;
+    } else {
+      // Keep bright pearl-titanium / silver-platinum / gunmetal two-tone albedo intact without flat-facet mirror spikes!
+      std.metalness = 0.56;
+      std.roughness = 0.38;
+      std.envMapIntensity = 1.35;
+      std.emissive.setHex(0x0c1d30);
+      std.emissiveIntensity = 0.18;
+    }
   } else {
     if (emLum > 0.08) {
-      std.emissiveIntensity = 2.3;
-      std.color.multiplyScalar(0.25);
+      std.emissiveIntensity = key === 'drone_bit' ? 1.3 : 2.1;
+      std.color.multiplyScalar(0.28);
     } else {
       const maxCh = Math.max(std.color.r, std.color.g, std.color.b);
-      if (maxCh > 0.52) {
-        std.color.multiplyScalar(0.52 / maxCh);
+      if (maxCh > 0.56) {
+        std.color.multiplyScalar(0.56 / maxCh);
       }
-      std.envMapIntensity = 1.25;
+      std.envMapIntensity = 1.35;
     }
   }
 
@@ -223,9 +276,9 @@ export class ModelRegistry {
           obj.geometry.computeVertexNormals();
         }
         if (Array.isArray(obj.material)) {
-          obj.material = obj.material.map((m) => calibrateMaterial(m, spec));
+          obj.material = obj.material.map((m) => calibrateMaterial(m, spec, key));
         } else {
-          obj.material = calibrateMaterial(obj.material, spec);
+          obj.material = calibrateMaterial(obj.material, spec, key);
         }
       }
     });
@@ -245,6 +298,10 @@ export class ModelRegistry {
     const groundOffsetY = -box.min.y * normalizedScale;
 
     const parts: SubMeshPart[] = [];
+    const staticBuckets = new Map<
+      string,
+      { material: THREE.MeshStandardMaterial; geos: THREE.BufferGeometry[] }
+    >();
     const rootInv = new THREE.Matrix4().copy(root.matrixWorld).invert();
     const scaleMat = new THREE.Matrix4().makeScale(
       normalizedScale,
@@ -270,15 +327,56 @@ export class ModelRegistry {
           .premultiply(offsetMat);
 
         const mat = (Array.isArray(obj.material) ? obj.material[0] : obj.material) as THREE.MeshStandardMaterial;
-        const instMat = mat.clone();
-        parts.push({
-          nodeName: namedAncestor,
-          geometry: obj.geometry,
-          material: instMat,
-          localMatrix: rel,
-        });
+
+        if (ANIMATED_INSTANCED_NODES.has(namedAncestor)) {
+          parts.push({
+            nodeName: namedAncestor,
+            geometry: obj.geometry,
+            material: mat.clone(),
+            localMatrix: rel,
+            isIdentityLocal: false,
+          });
+        } else {
+          // Bake static localMatrix and group by calibrated material signature to minimize InstancedMesh draw calls!
+          const sig = `${mat.color.getHexString()}_${mat.emissive.getHexString()}_${mat.emissiveIntensity.toFixed(2)}_${mat.metalness.toFixed(2)}_${mat.roughness.toFixed(2)}`;
+          const nonIdx = obj.geometry.index ? obj.geometry.toNonIndexed() : obj.geometry.clone();
+          // Keep strictly position + normal so mergeGeometries always succeeds across primitives
+          for (const attrName of Object.keys(nonIdx.attributes)) {
+            if (attrName !== 'position' && attrName !== 'normal') {
+              nonIdx.deleteAttribute(attrName);
+            }
+          }
+          if (!nonIdx.attributes.normal) {
+            nonIdx.computeVertexNormals();
+          }
+          nonIdx.applyMatrix4(rel);
+
+          let bucket = staticBuckets.get(sig);
+          if (!bucket) {
+            bucket = { material: mat.clone(), geos: [] };
+            staticBuckets.set(sig, bucket);
+          }
+          bucket.geos.push(nonIdx);
+        }
       }
     });
+
+    for (const bucket of staticBuckets.values()) {
+      const merged =
+        bucket.geos.length === 1 ? bucket.geos[0] : mergeGeometries(bucket.geos, false);
+      if (merged) {
+        if (bucket.geos.length > 1) {
+          for (const g of bucket.geos) g.dispose();
+        }
+        parts.push({
+          nodeName: 'chassis',
+          geometry: merged,
+          material: bucket.material,
+          localMatrix: new THREE.Matrix4(),
+          isIdentityLocal: true,
+        });
+      }
+    }
 
     this.assets.set(key, {
       key,

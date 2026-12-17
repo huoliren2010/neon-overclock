@@ -31,6 +31,9 @@ export type EnemyArchetypeId =
   | 'e_cube'
   | 'e_interceptor'
   | 'e_weaver'
+  | 'e_mortar'
+  | 'e_pulsar'
+  | 'e_phantom'
   | 'e_vanguard'
   | 'boss_omega';
 
@@ -157,7 +160,7 @@ export interface HitRecord {
   amount: number;
   x: number;
   z: number;
-  attackKind: 'melee' | 'projectile' | 'shockwave' | 'laser' | 'encirclement';
+  attackKind: 'melee' | 'projectile' | 'shockwave' | 'laser' | 'encirclement' | 'hazard';
 }
 
 export interface DamageBreakdownEntry {

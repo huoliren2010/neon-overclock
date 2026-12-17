@@ -1,0 +1,126 @@
+units("m")
+
+# ============================================================================
+# ENEMY 10: PLASMA MORTAR (等离子迫击蝎) — Heavy Quadrupedal Artillery Scorpion
+# Nodes: chassis, magma_core, mortar_cannon
+# Size: ~1.58m W x 1.62m L x 1.56m H, Grounded at Z = 0.00m, Forward: -Y
+# ============================================================================
+
+# --- 1. CHASSIS (4 Splayed Spiked Stabilizer Legs + Layered Obsidian Carapace) ---
+# Front spiked stabilizer leg (right side, sharp ground claw tip + dorsal knee spike)
+_f_thigh_r = extrude2d([
+  (0.18, -0.32), (0.48, -0.44), (0.50, -0.28), (0.20, -0.18)
+], 0.28, 0.44) | mat("enemy_steel", color=(0.133, 0.161, 0.220), metallic=0.88, roughness=0.25)
+
+_f_spike_r = loft([
+  (0.00, [(0.70, -0.64), (0.76, -0.61), (0.74, -0.55), (0.68, -0.58)]),
+  (0.24, [(0.56, -0.54), (0.68, -0.49), (0.65, -0.37), (0.53, -0.42)]),
+  (0.46, [(0.42, -0.45), (0.55, -0.41), (0.53, -0.26), (0.40, -0.30)]),
+  (0.66, [(0.48, -0.48), (0.53, -0.46), (0.51, -0.40), (0.46, -0.42)])
+], segs=8) | mat("enemy_obsidian", color=(0.086, 0.110, 0.157), metallic=0.86, roughness=0.30)
+
+# Rear spiked artillery anchor leg (right side, sharp ground spike + knee spike)
+_r_thigh_r = extrude2d([
+  (0.18, 0.16), (0.50, 0.30), (0.48, 0.46), (0.16, 0.32)
+], 0.28, 0.45) | mat("enemy_steel", color=(0.133, 0.161, 0.220), metallic=0.88, roughness=0.25)
+
+_r_spike_r = loft([
+  (0.00, [(0.72, 0.56), (0.78, 0.59), (0.76, 0.65), (0.70, 0.62)]),
+  (0.24, [(0.58, 0.44), (0.70, 0.49), (0.67, 0.61), (0.55, 0.56)]),
+  (0.47, [(0.44, 0.30), (0.57, 0.34), (0.55, 0.48), (0.42, 0.44)]),
+  (0.68, [(0.50, 0.40), (0.55, 0.42), (0.53, 0.48), (0.48, 0.46)])
+], segs=8) | mat("enemy_obsidian", color=(0.086, 0.110, 0.157), metallic=0.86, roughness=0.30)
+
+# Front twin pincer siege mandibles
+_pincer_r = extrude2d([
+  (0.10, -0.48),
+  (0.28, -0.56),
+  (0.21, -0.84),
+  (0.12, -0.68)
+], 0.22, 0.34) | mat("enemy_steel", color=(0.133, 0.161, 0.220), metallic=0.88, roughness=0.25)
+
+_all_limbs = (
+  _f_thigh_r
+  | add(_f_spike_r)
+  | add(_r_thigh_r)
+  | add(_r_spike_r)
+  | add(_pincer_r)
+) | mirror(x)
+
+# Layered Obsidian Scorpion Cephalothorax & Segmented Abdomen Carapace (#161c28 / #222938)
+_lower_thorax = extrude2d([
+  (-0.24, -0.54), (0.24, -0.54), (0.38, -0.06), (0.28, 0.52), (-0.28, 0.52), (-0.38, -0.06)
+], 0.20, 0.46)
+  | bevel(bottom_rim, 0.06, segs=1)
+  | mat("enemy_obsidian", color=(0.086, 0.110, 0.157), metallic=0.86, roughness=0.30)
+
+_abdomen_seg1 = extrude2d([
+  (-0.30, 0.02), (0.30, 0.02), (0.36, 0.34), (0.24, 0.62), (-0.24, 0.62), (-0.36, 0.34)
+], 0.42, 0.62)
+  | bevel(top_rim, 0.04, segs=1)
+  | mat("enemy_steel", color=(0.133, 0.161, 0.220), metallic=0.88, roughness=0.25)
+
+_abdomen_seg2 = extrude2d([
+  (-0.22, 0.28), (0.22, 0.28), (0.26, 0.56), (0.16, 0.78), (-0.16, 0.78), (-0.26, 0.56)
+], 0.58, 0.84)
+  | bevel(top_rim, 0.04, segs=1)
+  | mat("enemy_obsidian", color=(0.086, 0.110, 0.157), metallic=0.86, roughness=0.30)
+
+# Hostile Crimson Frontal Optic Visor (#ff1744)
+_front_optic = box(0.32, 0.08, 0.07, at=(0, -0.52, 0.36))
+  | mat("crimson_neon", color=(0.98, 0.07, 0.16), emissive=(0.95, 0.03, 0.11), emissive_strength=2.2)
+
+chassis = (
+  _lower_thorax
+  | add(_abdomen_seg1)
+  | add(_abdomen_seg2)
+  | add(_front_optic)
+  | add(_all_limbs)
+) | decimate(ratio=0.46)
+
+# --- 2. MAGMA_CORE (Glowing Crimson Dorsal Plasma Reservoir Core) ---
+_reservoir_bulb = revolve([
+  (0.00, 0.48),
+  (0.23, 0.56),
+  (0.26, 0.70),
+  (0.18, 0.82),
+  (0.00, 0.88)
+], segs=8)
+  | move(0, 0.06, 0)
+  | mat("magma_crimson", color=(0.98, 0.07, 0.16), emissive=(0.95, 0.03, 0.11), emissive_strength=2.3)
+
+_reservoir_ribs = box(0.56, 0.05, 0.16, at=(0, 0.06, 0.68))
+  | add(box(0.05, 0.54, 0.16, at=(0, 0.06, 0.68)))
+  | mat("enemy_obsidian", color=(0.086, 0.110, 0.157), metallic=0.86, roughness=0.30)
+
+magma_core = (
+  _reservoir_bulb
+  | add(_reservoir_ribs)
+) | decimate(ratio=0.72) | pivot((0, 0.06, 0.68))
+
+# --- 3. MORTAR_CANNON (Elevated Heavy Angled Dorsal Plasma Mortar Barrel with Real Hollow Bore!) ---
+_tail_pylon = extrude2d([
+  (-0.14, 0.38), (0.14, 0.38), (0.12, 0.68), (-0.12, 0.68)
+], 0.82, 1.06) | mat("enemy_steel", color=(0.133, 0.161, 0.220), metallic=0.88, roughness=0.25)
+
+_bore_cut = cyl(0.11, 0.42, segs=8, z0=0.22)
+  | mat("crimson_neon", color=(0.98, 0.07, 0.16), emissive=(0.95, 0.03, 0.11), emissive_strength=2.4)
+
+_barrel_housing = (
+  cyl(0.18, 0.78, segs=8, z0=-0.22)
+  | add(cyl(0.22, 0.24, segs=8, z0=-0.24))
+  | add(cyl(0.21, 0.14, segs=8, z0=0.44))
+  | mat("enemy_obsidian", color=(0.086, 0.110, 0.157), metallic=0.86, roughness=0.30)
+  | cut(_bore_cut)
+  | add(
+    box(0.39, 0.05, 0.38, at=(0, 0, 0.14))
+      | mat("crimson_neon", color=(0.98, 0.07, 0.16), emissive=(0.95, 0.03, 0.11), emissive_strength=2.3)
+  )
+)
+  | rot(52, 0, 0)
+  | move(0, 0.34, 1.06)
+
+mortar_cannon = (
+  _tail_pylon
+  | add(_barrel_housing)
+) | decimate(ratio=0.56) | pivot((0, 0.48, 0.96))

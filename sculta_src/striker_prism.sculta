@@ -1,92 +1,140 @@
 units("m")
 
 # ============================================================================
-# STRIKER 02: PRISM-AEGIS (棱镜·天穹) — Hovering Geometric Sky-Architect
-# Nodes: chassis, core_spire, halo_ring, prism_fin_l, prism_fin_r
+# STRIKER 02: PRISM-AEGIS (棱镜·天穹) — Two-Tone Flagship Sky-Architect Mecha
+# Exact Nodes: chassis, core_spire, halo_ring, prism_fin_l, prism_fin_r
 # Forward: -Y (glTF +Z), Up: +Z (glTF +Y)
 # ============================================================================
 
 def hex_ring(rx, ry) = [
   (0.0, -ry),
-  (rx, -ry * 0.45),
-  (rx,  ry * 0.45),
+  (rx, -ry * 0.46),
+  (rx,  ry * 0.46),
   (0.0,  ry),
-  (-rx, ry * 0.45),
-  (-rx, -ry * 0.45)
+  (-rx, ry * 0.46),
+  (-rx, -ry * 0.46)
 ]
 
-# --- 1. CHASSIS (Prismatic Hovering Hexagonal Architectural Hull) ---
-_hull = loft([
-  (0.08, hex_ring(0.09, 0.10)),
-  (0.36, hex_ring(0.28, 0.30)),
-  (0.68, hex_ring(0.20, 0.22)),
-  (0.98, hex_ring(0.40, 0.36)),
-  (1.14, hex_ring(0.30, 0.27))
-], segs=8)
+# --- 1. CHASSIS (Two-Tone Pearl-Titanium Aegis Mantle + Gunmetal Recesses) ---
+# Inner Gunmetal-Carbon Hexagonal Reactor Spine (#1c2536)
+_inner_core = extrude2d(hex_ring(0.14, 0.15), 0.08, 0.24)
+  | add(extrude2d(hex_ring(0.19, 0.21), 0.52, 0.84))
+  | mat("gunmetal_carbon", color=(0.11, 0.145, 0.212), metallic=0.84, roughness=0.34)
+
+# Lower Silver-Platinum Hover Greave Skirt (#b4cbe0) — clean faceted hex extrude + bevel
+_hover_skirt = extrude2d(hex_ring(0.35, 0.37), 0.22, 0.54)
+  | bevel(top_rim, 0.06, segs=1)
+  | bevel(bottom_rim, 0.08, segs=1)
+  | mat("silver_platinum", color=(0.706, 0.796, 0.878), metallic=0.80, roughness=0.22)
+
+# Clean Violet Gravity Trim Band (#b060ff) sitting slightly proud around hover skirt
+_grav_trim = extrude2d(hex_ring(0.37, 0.39), 0.36, 0.41)
+  | mat("prism_violet", color=(0.69, 0.376, 1.0), emissive=(0.56, 0.18, 0.95), emissive_strength=2.2)
+
+# Upper Pearl-Titanium Architectural Chalice Cuirass (#d6e2ef) with deep gunmetal chalice well
+_upper_cuirass = extrude2d(hex_ring(0.43, 0.41), 0.82, 1.18)
+  | bevel(bottom_rim, 0.10, segs=1)
   | inset(top, 0.09, depth=-0.16)
-  | mat("astral_white", color=(0.78, 0.82, 0.90), metallic=0.55, roughness=0.24)
-  | mat("neon_violet", color=(0.68, 0.28, 1.0), emissive=(0.65, 0.22, 1.0), emissive_strength=3.2, faces="inner")
-  | mat("gold_trim", color=(0.88, 0.68, 0.24), metallic=0.90, roughness=0.22, faces="rim")
+  | mat("pearl_titanium", color=(0.84, 0.886, 0.937), metallic=0.78, roughness=0.22)
+  | mat("gunmetal_carbon", color=(0.11, 0.145, 0.212), metallic=0.84, roughness=0.34, faces="inner")
+  | mat("prism_violet", color=(0.69, 0.376, 1.0), emissive=(0.56, 0.18, 0.95), emissive_strength=2.2, faces="rim")
 
-_grav_ring = revolve([
-  (0.0,  0.31),
-  (0.31, 0.34),
-  (0.31, 0.39),
-  (0.0,  0.42)
-], segs=6) | mat("neon_violet", color=(0.68, 0.28, 1.0), emissive=(0.65, 0.22, 1.0), emissive_strength=3.2)
+# Broad Heroic Angled Shoulder Aegis Pauldrons + Violet/Cyan Inlaid Trim
+_aegis_shoulder_r = extrude2d([
+  (0.28, -0.24),
+  (0.68, -0.10),
+  (0.64,  0.22),
+  (0.28,  0.20)
+], 0.96, 1.16)
+  | bevel(top_rim, 0.035, segs=1)
+  | mat("pearl_titanium", color=(0.84, 0.886, 0.937), metallic=0.78, roughness=0.22)
 
-chassis = _hull | add(_grav_ring)
+_shoulder_trim_r = box(0.25, 0.036, 0.036, at=(0.48, -0.15, 1.15))
+  | rot(0, 0, 18)
+  | mat("prism_violet", color=(0.69, 0.376, 1.0), emissive=(0.56, 0.18, 0.95), emissive_strength=2.2)
 
-# --- 2. CORE_SPIRE (Central Hexagonal Crystal Spire rising from chalice well) ---
-_crystal = revolve([
-  (0.0,   1.04),
-  (0.125, 1.20),
-  (0.080, 1.34),
-  (0.138, 1.46),
-  (0.0,   1.76)
-], segs=6) | mat("prism_cyan", color=(0.15, 0.95, 1.0), emissive=(0.05, 0.88, 1.0), emissive_strength=3.5)
+_shoulders = (_aegis_shoulder_r | add(_shoulder_trim_r)) | mirror(x)
 
-_collar = revolve([
+# Forward Refractive Prow Shield + Crisp Cyan Inlaid Strip (#38f8ff)
+_front_prow = extrude2d([
+  (0.00, -0.58),
+  (0.18, -0.34),
+  (-0.18, -0.34)
+], 0.90, 1.13) | mat("silver_platinum", color=(0.706, 0.796, 0.878), metallic=0.80, roughness=0.22)
+
+_prow_inlay = box(0.038, 0.14, 0.18, at=(0, -0.53, 1.015))
+  | mat("prism_cyan", color=(0.22, 0.97, 1.0), emissive=(0.10, 0.88, 1.0), emissive_strength=2.5)
+
+chassis = (
+  _inner_core
+  | add(_hover_skirt)
+  | add(_grav_trim)
+  | add(_upper_cuirass)
+  | add(_shoulders)
+  | add(_front_prow)
+  | add(_prow_inlay)
+) | decimate(ratio=0.52)
+
+# --- 2. CORE_SPIRE (Pearl-Titanium Crowned Spire seated inside chalice well at z=0.98..1.78m) ---
+_spire_crystal = revolve([
+  (0.0,   0.98),
+  (0.115, 1.22),
+  (0.075, 1.39),
+  (0.130, 1.52),
+  (0.0,   1.78)
+], segs=6) | mat("prism_cyan", color=(0.22, 0.97, 1.0), emissive=(0.10, 0.88, 1.0), emissive_strength=2.5)
+
+_spire_armor = revolve([
+  (0.080, 1.36),
+  (0.175, 1.40),
+  (0.175, 1.48),
+  (0.080, 1.52),
+  (0.080, 1.36)
+], segs=6) | mat("pearl_titanium", color=(0.84, 0.886, 0.937), metallic=0.78, roughness=0.22)
+
+_spire_collar = revolve([
+  (0.070, 1.24),
+  (0.140, 1.26),
+  (0.140, 1.29),
   (0.070, 1.31),
-  (0.142, 1.33),
-  (0.142, 1.37),
-  (0.070, 1.39),
-  (0.070, 1.31)
-], segs=6) | mat("gold_trim", color=(0.88, 0.68, 0.24), metallic=0.90, roughness=0.22)
+  (0.070, 1.24)
+], segs=6) | mat("prism_violet", color=(0.69, 0.376, 1.0), emissive=(0.56, 0.18, 0.95), emissive_strength=2.2)
 
-core_spire = _crystal
-  | add(_collar)
-  | pivot((0, 0, 1.38))
+core_spire = (
+  _spire_crystal
+  | add(_spire_armor)
+  | add(_spire_collar)
+) | decimate(ratio=0.45) | pivot((0, 0, 1.44))
 
-# --- 3. HALO_RING (Tilted Orbiting Hollow Optical Prism Ring, crisp low-poly) ---
-halo_ring = revolve([
-  (0.52, -0.016),
-  (0.57, -0.038),
-  (0.64, -0.016),
-  (0.64,  0.016),
-  (0.57,  0.038),
-  (0.52,  0.016),
-  (0.52, -0.016)
-], segs=10)
-  | mat("halo_violet", color=(0.76, 0.36, 1.0), metallic=0.65, roughness=0.20, emissive=(0.62, 0.20, 1.0), emissive_strength=2.8)
-  | rot(24, 14, 0)
-  | move(0, 0, 1.14)
-  | pivot((0, 0, 1.14))
+# --- 3. HALO_RING (Silver-Platinum Armored Gyro Ring + Crisp Violet Inner Rim) ---
+_halo_frame = extrude2d(
+  [(0.84 * cos(2 * pi * i / 12), 0.84 * sin(2 * pi * i / 12)) for i in range(12)],
+  -0.024, 0.024,
+  holes=[[(0.72 * cos(2 * pi * i / 12), 0.72 * sin(2 * pi * i / 12)) for i in range(12)]]
+)
+  | mat("silver_platinum", color=(0.706, 0.796, 0.878), metallic=0.80, roughness=0.22)
+  | mat("prism_violet", color=(0.69, 0.376, 1.0), emissive=(0.56, 0.18, 0.95), emissive_strength=2.2, faces="hole")
 
-# --- 4 & 5. PRISM_FIN_L & PRISM_FIN_R (Hovering Refractive Wing Panels) ---
+halo_ring = _halo_frame
+  | rot(20, 12, 0)
+  | move(0, 0, 1.26)
+  | pivot((0, 0, 1.26))
+
+# --- 4 & 5. PRISM_FIN_L & PRISM_FIN_R (Broad Pearl-Titanium Wing Housings + Cyan Inlays) ---
 def make_prism_fin(s) = (
   extrude2d([
-    (0.00, -0.28),
-    (s * 0.18, -0.06),
-    (s * 0.12,  0.48),
-    (s * -0.08, 0.28),
-    (s * -0.14, -0.14)
-  ], -0.026, 0.026)
-    | inset(top, 0.04, depth=0.016)
-    | inset(bottom, 0.04, depth=0.016)
-    | mat("astral_white", color=(0.78, 0.82, 0.90), metallic=0.55, roughness=0.24)
-    | mat("prism_cyan", color=(0.15, 0.95, 1.0), emissive=(0.05, 0.88, 1.0), emissive_strength=3.5, faces="inner")
-) | rot(76, 18 * s, 72 * s) | move(s * 0.78, 0.04, 1.02)
+    (0.00, -0.34),
+    (s * 0.24, -0.10),
+    (s * 0.18,  0.52),
+    (s * -0.06, 0.34),
+    (s * -0.12, -0.18)
+  ], -0.028, 0.028)
+    | inset(top, 0.045, depth=-0.012)
+    | inset(bottom, 0.045, depth=-0.012)
+    | mat("pearl_titanium", color=(0.84, 0.886, 0.937), metallic=0.78, roughness=0.22)
+    | mat("gunmetal_carbon", color=(0.11, 0.145, 0.212), metallic=0.84, roughness=0.34, faces="inner")
+    | mat("prism_cyan", color=(0.22, 0.97, 1.0), emissive=(0.10, 0.88, 1.0), emissive_strength=2.5, faces="rim")
+) | rot(64, 18 * s, 58 * s) | move(s * 0.96, 0.06, 1.10)
 
 prism_fin_r = make_prism_fin(1)  | pivot("center")
 prism_fin_l = make_prism_fin(-1) | pivot("center")

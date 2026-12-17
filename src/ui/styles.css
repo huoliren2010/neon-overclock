@@ -379,6 +379,35 @@ button:disabled {
   width: 100%;
 }
 
+.hub-portal-link {
+  position: absolute;
+  top: max(14px, env(safe-area-inset-top));
+  right: max(16px, env(safe-area-inset-right));
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 11px;
+  border-radius: 6px;
+  background: rgba(7, 14, 26, 0.74);
+  border: 1px solid rgba(0, 229, 255, 0.28);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+  pointer-events: auto;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.hub-portal-link:hover {
+  background: rgba(12, 26, 46, 0.88);
+  border-color: rgba(0, 236, 255, 0.65);
+  color: #e8fcff;
+  box-shadow: 0 4px 14px rgba(0, 195, 255, 0.18);
+}
+
 /* ============================================================================
    2. Character Select (#screen-charselect) — Desktop 3-Card + 375x667 1-Screen
    ============================================================================ */
@@ -1549,5 +1578,105 @@ button:disabled {
 @media (max-width: 640px) {
   .skill-preview-canvas {
     height: 76px;
+  }
+
+  .timeline-strip {
+    margin-top: max(4px, env(safe-area-inset-top));
+    max-width: calc(100vw - 14px);
+    padding: 3px 6px;
+    gap: 3px;
+    font-size: 9.5px;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+
+  .tl-node {
+    padding: 1px 4px;
+    white-space: nowrap;
+  }
+
+  .hud-main-row {
+    top: calc(max(6px, env(safe-area-inset-top)) + 28px);
+    left: max(8px, env(safe-area-inset-left));
+    right: max(8px, env(safe-area-inset-right));
+    gap: 6px;
+  }
+
+  .hud-status-plaque {
+    min-width: 0;
+    flex: 1 1 auto;
+    max-width: 184px;
+    padding: 6px 8px;
+    gap: 4px;
+  }
+
+  .hud-hero-name {
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  .hud-lv-tag {
+    font-size: 10px;
+    padding: 1px 5px;
+  }
+
+  .hud-protocol-tag {
+    font-size: 9.5px;
+    padding: 1px 4px;
+  }
+
+  .hp-bar-outer {
+    height: 13px;
+  }
+
+  .hp-bar-text {
+    font-size: 9.5px;
+  }
+
+  .loadout-chip {
+    font-size: 9.5px;
+    padding: 1px 4px;
+  }
+
+  .hud-right-cluster {
+    gap: 5px;
+    flex-shrink: 0;
+  }
+
+  .hud-score-plaque {
+    padding: 5px 7px;
+  }
+
+  .hud-clock {
+    font-size: 14px;
+  }
+
+  .hud-sub-metrics {
+    font-size: 9.5px;
+    gap: 5px;
+  }
+
+  .hud-icon-btn {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    font-size: 14px;
+  }
+
+  .cyber-banner {
+    top: calc(max(8px, env(safe-area-inset-top)) + 122px);
+    max-width: calc(100vw - 20px);
+    white-space: normal;
+    text-align: center;
+    font-size: 11px;
+    padding: 5px 10px;
+  }
+
+  .ult-toast {
+    bottom: 92px;
+    font-size: 11px;
+    padding: 6px 10px;
+    max-width: calc(100vw - 20px);
   }
 }

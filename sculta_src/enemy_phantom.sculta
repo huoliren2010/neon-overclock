@@ -1,0 +1,119 @@
+units("m")
+
+# ============================================================================
+# ENEMY 12: BLINK ASSASSIN (折跃猎杀者) — Agile Forward-Hunched Cyber-Mantis
+# Nodes: chassis, scythe_l, scythe_r
+# Size: ~1.46m W x 1.66m L x 1.72m H, Grounded at Z = 0.00m, Forward: -Y
+# ============================================================================
+
+# --- 1. CHASSIS (Reverse-Joint Digitigrade Legs + Sleek Obsidian Torso + Stealth Cowl + Phase Fins) ---
+_foot_shin_r = loft([
+  (0.00, [(0.16, -0.14), (0.30, -0.11), (0.28, 0.08), (0.15, 0.06)]),
+  (0.46, [(0.20,  0.22), (0.34,  0.24), (0.32, 0.38), (0.18, 0.36)])
+], segs=8) | mat("enemy_obsidian", color=(0.086, 0.110, 0.157), metallic=0.86, roughness=0.30)
+
+_thigh_r = loft([
+  (0.44, [(0.18,  0.18), (0.33,  0.20), (0.32, 0.36), (0.18, 0.34)]),
+  (0.84, [(0.08, -0.06), (0.23, -0.04), (0.22, 0.12), (0.08, 0.10)])
+], segs=8) | mat("enemy_steel", color=(0.133, 0.161, 0.220), metallic=0.88, roughness=0.25)
+
+# Flared Dorsal Phase-Blink Fins rising behind shoulders with glowing crimson warp edges
+_blink_fin_r = extrude2d([
+  (0.00, -0.06),
+  (0.18,  0.04),
+  (0.56,  0.46),
+  (0.44,  0.58),
+  (0.10,  0.24),
+  (0.00,  0.08)
+], -0.022, 0.022)
+  | mat("enemy_steel", color=(0.133, 0.161, 0.220), metallic=0.88, roughness=0.25)
+  | add(
+    extrude2d([
+      (0.16, 0.03),
+      (0.58, 0.45),
+      (0.66, 0.56),
+      (0.52, 0.50),
+      (0.18, 0.08)
+    ], -0.011, 0.011)
+      | mat("crimson_neon", color=(0.98, 0.07, 0.16), emissive=(0.95, 0.03, 0.11), emissive_strength=2.3)
+  )
+  | rot(42, -22, 14)
+  | move(0.22, 0.08, 1.18)
+
+_legs_and_fins = (
+  _foot_shin_r
+  | add(_thigh_r)
+  | add(_blink_fin_r)
+) | mirror(x)
+
+# Sleek Forward-Hunched Angular Obsidian Mantis Thorax & Narrow Waist (#161c28)
+_mantis_torso = loft([
+  (0.74, [(-0.14, -0.10), (0.14, -0.10), (0.18, 0.06), (0.12, 0.24), (-0.12, 0.24), (-0.18, 0.06)]),
+  (0.96, [(-0.10, -0.18), (0.10, -0.18), (0.15, 0.00), (0.09, 0.16), (-0.09, 0.16), (-0.15, 0.00)]),
+  (1.18, [(-0.16, -0.44), (0.16, -0.44), (0.34, -0.12), (0.20, 0.16), (-0.20, 0.16), (-0.34, -0.12)]),
+  (1.34, [(-0.11, -0.52), (0.11, -0.52), (0.24, -0.18), (0.14, 0.08), (-0.14, 0.08), (-0.24, -0.18)])
+], segs=8) | mat("enemy_obsidian", color=(0.086, 0.110, 0.157), metallic=0.86, roughness=0.30)
+
+# Needle-Sharp Swept Stealth Cowl + Blazing Crimson Assassin V-Visor & Chest Core
+_stealth_cowl = loft([
+  (1.30, [(-0.04, -0.78), (0.04, -0.78), (0.16, -0.34), (0.10, 0.02), (-0.10, 0.02), (-0.16, -0.34)]),
+  (1.44, [(-0.02, -0.88), (0.02, -0.88), (0.15, -0.36), (0.08, 0.12), (-0.08, 0.12), (-0.15, -0.36)]),
+  (1.54, [(-0.01, -0.56), (0.01, -0.56), (0.08, -0.22), (0.05, 0.18), (-0.05, 0.18), (-0.08, -0.22)])
+], segs=8) | mat("enemy_steel", color=(0.133, 0.161, 0.220), metallic=0.88, roughness=0.25)
+
+_cowl_visor = extrude2d([
+  (0.00, -0.90),
+  (0.16, -0.40),
+  (0.10, -0.36),
+  (-0.10, -0.36),
+  (-0.16, -0.40)
+], 1.38, 1.43)
+  | add(box(0.05, 0.24, 0.14, at=(0, -0.42, 1.18)))
+  | mat("crimson_core", color=(0.98, 0.07, 0.16), emissive=(0.95, 0.03, 0.11), emissive_strength=2.4)
+
+chassis = (
+  _mantis_torso
+  | add(_stealth_cowl)
+  | add(_cowl_visor)
+  | add(_legs_and_fins)
+) | decimate(ratio=0.52)
+
+# --- 2 & 3. SCYTHE_L & SCYTHE_R (Twin Forward-Curved Crimson Plasma Scythe Forelimbs — zero cross-clipping!) ---
+# Each scythe sweeps outward from shoulder (X = 0.36 -> 0.64) then curves smoothly forward-inward to a needle tip at X = 0.18!
+def make_scythe(s) = (
+  # Upper raptorial humerus reaching outward-forward from shoulder
+  extrude2d([
+    (0.00,  0.04),
+    (s * 0.24, -0.18),
+    (s * 0.28, -0.32),
+    (s * 0.16, -0.34),
+    (0.00, -0.10)
+  ], -0.04, 0.10)
+    | mat("enemy_obsidian", color=(0.086, 0.110, 0.157), metallic=0.86, roughness=0.30)
+) | add(
+  # Multi-segment curved dark-steel scythe spine (smooth 6-point crescent arc)
+  extrude2d([
+    (s * 0.18, -0.24),
+    (s * 0.32, -0.30),
+    (s * 0.34, -0.58),
+    (s * 0.22, -0.86),
+    (s * 0.04, -1.04),
+    (s * 0.12, -0.78),
+    (s * 0.22, -0.52)
+  ], -0.16, 0.02)
+    | mat("enemy_steel", color=(0.133, 0.161, 0.220), metallic=0.88, roughness=0.25)
+) | add(
+  # Razor-sharp curved crimson plasma blade edge along the inner/forward crescent!
+  extrude2d([
+    (s * 0.22, -0.46),
+    (s * 0.14, -0.76),
+    (s * -0.14, -1.16),
+    (s * 0.06, -1.04),
+    (s * 0.23, -0.82),
+    (s * 0.31, -0.54)
+  ], -0.26, -0.02)
+    | mat("crimson_neon", color=(0.98, 0.07, 0.16), emissive=(0.95, 0.03, 0.11), emissive_strength=2.5)
+) | rot(-8, 0, 0) | move(s * 0.35, -0.12, 1.18)
+
+scythe_r = make_scythe(1)  | pivot(( 0.35, -0.12, 1.18))
+scythe_l = make_scythe(-1) | pivot((-0.35, -0.12, 1.18))

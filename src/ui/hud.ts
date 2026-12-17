@@ -77,6 +77,28 @@ export class GameUiController {
   private elPauseModal!: HTMLElement;
   private elGameoverModal!: HTMLElement;
 
+  // Cached 60Hz HUD nodes to eliminate per-frame querySelector & layout thrash
+  private hudXpFill!: HTMLElement;
+  private hudTimeline!: HTMLElement;
+  private hudHeroName!: HTMLElement;
+  private hudLvTag!: HTMLElement;
+  private hudProtoTag!: HTMLElement;
+  private hudHpFill!: HTMLElement;
+  private hudHpText!: HTMLElement;
+  private hudLoadoutRow!: HTMLElement;
+  private hudClock!: HTMLElement;
+  private hudKills!: HTMLElement;
+  private hudCredits!: HTMLElement;
+  private hudDashCd!: HTMLElement;
+  private hudUltPct!: HTMLElement;
+  private hudUltBtn!: HTMLElement;
+  private hudBossPanel!: HTMLElement;
+  private hudBossName!: HTMLElement;
+  private hudBossPhase!: HTMLElement;
+  private hudBossFill!: HTMLElement;
+  private lastTimelineHtml = '';
+  private lastLoadoutHtml = '';
+
   constructor(
     private readonly root: HTMLElement,
     private readonly sim: GameSim,
@@ -114,6 +136,8 @@ export class GameUiController {
     this.renderedLevelUpKey = '';
     this.renderedChestId = -1;
     this.renderedGameoverStatus = '';
+    this.lastTimelineHtml = '';
+    this.lastLoadoutHtml = '';
     this.bannerTimer = 0;
     this.lastPerfectDodgeCount = 0;
     this.lastRebootCount = 0;
@@ -252,6 +276,25 @@ export class GameUiController {
     this.elPauseModal = this.root.querySelector('#pause-modal')!;
     this.elGameoverModal = this.root.querySelector('#gameover-modal')!;
 
+    this.hudXpFill = this.root.querySelector('#hud-xp-fill')!;
+    this.hudTimeline = this.root.querySelector('#hud-timeline')!;
+    this.hudHeroName = this.root.querySelector('#hud-hero-name')!;
+    this.hudLvTag = this.root.querySelector('#hud-lv-tag')!;
+    this.hudProtoTag = this.root.querySelector('#hud-protocol-tag')!;
+    this.hudHpFill = this.root.querySelector('#hud-hp-fill')!;
+    this.hudHpText = this.root.querySelector('#hud-hp-text')!;
+    this.hudLoadoutRow = this.root.querySelector('#hud-loadout-row')!;
+    this.hudClock = this.root.querySelector('#hud-clock')!;
+    this.hudKills = this.root.querySelector('#hud-kills')!;
+    this.hudCredits = this.root.querySelector('#hud-credits')!;
+    this.hudDashCd = this.root.querySelector('#lbl-touch-dash-cd')!;
+    this.hudUltPct = this.root.querySelector('#lbl-touch-ult-pct')!;
+    this.hudUltBtn = this.root.querySelector('#btn-touch-ult')!;
+    this.hudBossPanel = this.root.querySelector('#boss-hp-panel')!;
+    this.hudBossName = this.root.querySelector('#boss-name-text')!;
+    this.hudBossPhase = this.root.querySelector('#boss-phase-tag')!;
+    this.hudBossFill = this.root.querySelector('#boss-hp-fill')!;
+
     this.root.querySelector('#btn-hud-mute')!.addEventListener('click', () => {
       this.toggleSfx();
     });
@@ -365,6 +408,8 @@ export class GameUiController {
   }
 
   renderStaticScreens(): void {
+    this.lastTimelineHtml = '';
+    this.lastLoadoutHtml = '';
     this.renderTitleScreen();
     this.renderCharSelectScreen();
     this.renderShopScreen();
@@ -380,6 +425,14 @@ export class GameUiController {
     const shakeText = this.cyberScene.isScreenShakeEnabled() ? t.shakeOn : t.shakeOff;
 
     this.elTitle.innerHTML = `
+      <a
+        id="hub-portal-link"
+        class="hub-portal-link"
+        href="https://huoliren2010.github.io/dual-realms-arcade/"
+        target="_blank"
+        rel="noopener noreferrer"
+      >⇄ 双界游廊</a>
+
       <div class="title-card">
         <div>
           <div class="brand-eyebrow">SECTOR-00 // OVERCLOCK PROTOCOL</div>
@@ -691,8 +744,8 @@ export class GameUiController {
     const p = this.sim.player;
 
     // 1. Top XP bar & 10-Minute Milestone Timeline
-    const xpPct = Math.min(100, (p.xp / Math.max(1, p.xpToNext)) * 100);
-    (this.root.querySelector('#hud-xp-fill') as HTMLElement).style.width = `${xpPct.toFixed(1)}%`;
+    const xpPct = `${Math.min(100, (p.xp / Math.max(1, p.xpToNext)) * 100).toFixed(1)}%`;
+    if (this.hudXpFill.style.width !== xpPct) this.hudXpFill.style.width = xpPct;
 
     const sec = this.sim.time;
     const milestones = [
@@ -713,23 +766,31 @@ export class GameUiController {
         return `<span class="tl-node ${cls}">${m.label}</span>`;
       })
       .join('<span style="opacity:0.35;">›</span>');
-    const tlEl = this.root.querySelector('#hud-timeline')!;
-    if (tlEl.innerHTML !== tlHtml) tlEl.innerHTML = tlHtml;
+    if (this.lastTimelineHtml !== tlHtml) {
+      this.lastTimelineHtml = tlHtml;
+      this.hudTimeline.innerHTML = tlHtml;
+    }
 
     // 2. Left Hero Status Plaque
     const heroName = HERO_I18N[this.lang][this.sim.heroId].name;
-    this.root.querySelector('#hud-hero-name')!.textContent = heroName;
-    this.root.querySelector('#hud-lv-tag')!.textContent = `Lv.${p.level}`;
+    if (this.hudHeroName.textContent !== heroName) this.hudHeroName.textContent = heroName;
+    const lvStr = `Lv.${p.level}`;
+    if (this.hudLvTag.textContent !== lvStr) this.hudLvTag.textContent = lvStr;
 
-    const protoTag = this.root.querySelector('#hud-protocol-tag')!;
-    protoTag.textContent = getDifficultyLabel(this.lang, this.sim.difficulty, true);
-    protoTag.classList.toggle('is-overdrive', this.sim.difficulty === 'overdrive');
+    const protoStr = getDifficultyLabel(this.lang, this.sim.difficulty, true);
+    if (this.hudProtoTag.textContent !== protoStr) {
+      this.hudProtoTag.textContent = protoStr;
+      this.hudProtoTag.classList.toggle('is-overdrive', this.sim.difficulty === 'overdrive');
+    }
 
-    const hpPct = Math.max(0, Math.min(100, (p.hp / Math.max(1, p.maxHp)) * 100));
-    const hpFill = this.root.querySelector('#hud-hp-fill') as HTMLElement;
-    hpFill.style.width = `${hpPct.toFixed(1)}%`;
-    hpFill.classList.toggle('is-low', hpPct <= 32);
-    this.root.querySelector('#hud-hp-text')!.textContent = `HP ${Math.ceil(p.hp)} / ${p.maxHp}`;
+    const hpPctNum = Math.max(0, Math.min(100, (p.hp / Math.max(1, p.maxHp)) * 100));
+    const hpWidth = `${hpPctNum.toFixed(1)}%`;
+    if (this.hudHpFill.style.width !== hpWidth) {
+      this.hudHpFill.style.width = hpWidth;
+      this.hudHpFill.classList.toggle('is-low', hpPctNum <= 32);
+    }
+    const hpText = `HP ${Math.ceil(p.hp)} / ${p.maxHp}`;
+    if (this.hudHpText.textContent !== hpText) this.hudHpText.textContent = hpText;
 
     // Equipped Weapons, Overclock Cores & Active Synergies
     const chips: string[] = [];
@@ -745,23 +806,29 @@ export class GameUiController {
     for (const synId of this.sim.activeSynergies) {
       chips.push(`<span class="loadout-chip is-synergy">✦ ${SYNERGIES[synId].name}</span>`);
     }
-    const loadoutEl = this.root.querySelector('#hud-loadout-row')!;
     const chipsHtml = chips.join('');
-    if (loadoutEl.innerHTML !== chipsHtml) loadoutEl.innerHTML = chipsHtml;
+    if (this.lastLoadoutHtml !== chipsHtml) {
+      this.lastLoadoutHtml = chipsHtml;
+      this.hudLoadoutRow.innerHTML = chipsHtml;
+    }
 
     // 3. Right Clock, Kills, Credits & Action Buttons
-    this.root.querySelector('#hud-clock')!.textContent = formatClock(sec);
-    this.root.querySelector('#hud-kills')!.textContent = `K ${this.sim.stats.kills}`;
-    this.root.querySelector('#hud-credits')!.textContent = `CR ${this.save.credits}`;
+    const clockStr = formatClock(sec);
+    if (this.hudClock.textContent !== clockStr) this.hudClock.textContent = clockStr;
+    const killStr = `K ${this.sim.stats.kills}`;
+    if (this.hudKills.textContent !== killStr) this.hudKills.textContent = killStr;
+    const credStr = `CR ${this.save.credits}`;
+    if (this.hudCredits.textContent !== credStr) this.hudCredits.textContent = credStr;
 
-    const dashSub = this.root.querySelector('#lbl-touch-dash-cd')!;
-    dashSub.textContent =
-      p.dashCooldownTimer > 0.05 ? `${p.dashCooldownTimer.toFixed(1)}s` : 'SPACE';
+    const dashStr = p.dashCooldownTimer > 0.05 ? `${p.dashCooldownTimer.toFixed(1)}s` : 'SPACE';
+    if (this.hudDashCd.textContent !== dashStr) this.hudDashCd.textContent = dashStr;
 
     const ultPct = Math.floor(p.ultCharge);
-    this.root.querySelector('#lbl-touch-ult-pct')!.textContent = `${ultPct}%`;
-    const ultBtn = this.root.querySelector('#btn-touch-ult')!;
-    ultBtn.classList.toggle('is-ult-ready', ultPct >= 100);
+    const ultStr = `${ultPct}%`;
+    if (this.hudUltPct.textContent !== ultStr) {
+      this.hudUltPct.textContent = ultStr;
+      this.hudUltBtn.classList.toggle('is-ult-ready', ultPct >= 100);
+    }
 
     // First-time Ult 100% Toast
     if (ultPct >= 100 && !this.shownUltToastForRun) {
@@ -788,17 +855,16 @@ export class GameUiController {
         if (e.isBoss) break;
       }
     }
-    const bossPanel = this.root.querySelector('#boss-hp-panel')!;
     if (activeBoss) {
-      bossPanel.classList.remove('is-hidden');
-      this.root.querySelector('#boss-name-text')!.textContent =
-        ENEMY_ARCHETYPES[activeBoss.archetype].name;
-      this.root.querySelector('#boss-phase-tag')!.textContent =
-        activeBoss.bossPhase === 2 ? t.bossPhase2 : t.bossPhase1;
-      const bPct = Math.max(0, Math.min(100, (activeBoss.hp / Math.max(1, activeBoss.maxHp)) * 100));
-      (this.root.querySelector('#boss-hp-fill') as HTMLElement).style.width = `${bPct.toFixed(1)}%`;
+      this.hudBossPanel.classList.remove('is-hidden');
+      const bName = ENEMY_ARCHETYPES[activeBoss.archetype].name;
+      if (this.hudBossName.textContent !== bName) this.hudBossName.textContent = bName;
+      const bPhase = activeBoss.bossPhase === 2 ? t.bossPhase2 : t.bossPhase1;
+      if (this.hudBossPhase.textContent !== bPhase) this.hudBossPhase.textContent = bPhase;
+      const bPct = `${Math.max(0, Math.min(100, (activeBoss.hp / Math.max(1, activeBoss.maxHp)) * 100)).toFixed(1)}%`;
+      if (this.hudBossFill.style.width !== bPct) this.hudBossFill.style.width = bPct;
     } else {
-      bossPanel.classList.add('is-hidden');
+      this.hudBossPanel.classList.add('is-hidden');
     }
 
     // 5. Event Banners

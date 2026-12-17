@@ -34,6 +34,7 @@ import {
   DroneBitRuntime,
   EncirclementState,
   EnemyBullet,
+  EnemyBulletVisualKind,
   EnemyEntity,
   HazardZone,
   MISSILE_TRAIL_CAPACITY,
@@ -411,6 +412,7 @@ export class GameSim {
         uid: 0,
         sourceArchetype: 'e_sniper',
         sourceName: '',
+        visualKind: 'void_orb',
         x: 0,
         z: 0,
         vx: 0,
@@ -425,6 +427,7 @@ export class GameSim {
         b.uid = 0;
         b.sourceArchetype = 'e_sniper';
         b.sourceName = '';
+        b.visualKind = 'void_orb';
         b.x = 0;
         b.z = 0;
         b.vx = 0;
@@ -728,9 +731,9 @@ export class GameSim {
       const ang = (idx / Math.max(1, st.count)) * Math.PI * 2;
       this.droneBits.push({
         index: idx,
-        x: this.player.x + Math.cos(ang) * 2.2,
+        x: this.player.x + Math.cos(ang) * 2.8,
         y: 1.15,
-        z: this.player.z + Math.sin(ang) * 2.2,
+        z: this.player.z + Math.sin(ang) * 2.8,
         yaw: ang,
         orbitAngle: ang,
         targetEnemyUid: 0,
@@ -1250,8 +1253,18 @@ export class GameSim {
     const miniMult = isMiniCube ? 0.45 : 1.0;
     const eliteMult = isElite && !def.isBoss && !def.isMidBoss ? 2.6 : 1.0;
     const timeScale = def.isBoss || def.isMidBoss ? 1.0 : phase.hpScale;
+    let evolvedCount = 0;
+    for (let i = 0; i < this.weapons.length; i++) {
+      if (this.weapons[i].evolved) evolvedCount++;
+    }
+    const playerPowerHpScale =
+      def.isBoss || def.isMidBoss
+        ? 1.0
+        : 1 + Math.max(0, this.player.level - 2) * 0.08 + evolvedCount * 0.16;
 
-    e.maxHp = Math.round(def.maxHp * diff.enemyHpMult * timeScale * eliteMult * miniMult);
+    e.maxHp = Math.round(
+      def.maxHp * diff.enemyHpMult * timeScale * playerPowerHpScale * eliteMult * miniMult
+    );
     e.hp = e.maxHp;
     e.speed = def.speed * (isMiniCube ? 1.28 : 1.0);
     e.scale = isMiniCube ? 0.58 : isElite && !def.isBoss && !def.isMidBoss ? 1.28 : 1.0;
@@ -1305,38 +1318,89 @@ export class GameSim {
     return WAVE_TIMELINE[0];
   }
 
+  private pickWaveArchetype(
+    entries: Array<[EnemyArchetypeId, number]>
+  ): EnemyArchetypeId {
+    let totalW = 0;
+    for (let i = 0; i < entries.length; i++) {
+      const [arch, w] = entries[i];
+      if (arch === 'e_mortar' && this.time < 40) continue;
+      if (arch === 'e_pulsar' && this.time < 75) continue;
+      if (arch === 'e_phantom' && this.time < 105) continue;
+      if (arch === 'e_weaver' && this.time < 120) continue;
+      totalW += w;
+    }
+    if (totalW <= 1e-6) return 'e_crawler';
+
+    let roll = this.rng.next() * totalW;
+    for (let i = 0; i < entries.length; i++) {
+      const [arch, w] = entries[i];
+      if (arch === 'e_mortar' && this.time < 40) continue;
+      if (arch === 'e_pulsar' && this.time < 75) continue;
+      if (arch === 'e_phantom' && this.time < 105) continue;
+      if (arch === 'e_weaver' && this.time < 120) continue;
+      if (roll <= w) return arch;
+      roll -= w;
+    }
+    return 'e_crawler';
+  }
+
   private updateWaveSpawner(dt: number): void {
     const phase = this.getCurrentWavePhase();
     const diff = DIFFICULTIES[this.difficulty];
-    const interval = phase.spawnInterval / diff.spawnRateMult;
-    this.spawnAccumulator += dt;
+    let evolvedCount = 0;
+    for (let i = 0; i < this.weapons.length; i++) {
+      if (this.weapons[i].evolved) evolvedCount++;
+    }
+    const powerScale =
+      1 +
+      Math.max(0, this.player.level - 1) * 0.105 +
+      evolvedCount * 0.28 +
+      this.activeSynergies.size * 0.12;
+    const effectiveInterval = Math.max(
+      0.08,
+      phase.spawnInterval / (diff.spawnRateMult * powerScale)
+    );
+    const effectiveMaxActive = Math.min(
+      520,
+      Math.round(phase.maxActiveEnemies * (1 + Math.max(0, this.player.level - 1) * 0.055))
+    );
+    const minActiveFloor = Math.min(
+      Math.floor(effectiveMaxActive * 0.65),
+      Math.round(
+        (12 + this.time * 0.24 + Math.max(0, this.player.level - 1) * 3.4) * diff.spawnRateMult
+      )
+    );
 
-    while (this.spawnAccumulator >= interval) {
-      this.spawnAccumulator -= interval;
-      if (this.enemies.activeCount >= phase.maxActiveEnemies) break;
+    const underFloor = this.enemies.activeCount < minActiveFloor;
+    this.spawnAccumulator += underFloor ? dt * 4.2 : dt;
 
-      const entries = Object.entries(phase.weights) as Array<[EnemyArchetypeId, number]>;
-      let roll = this.rng.next();
-      let chosen: EnemyArchetypeId = entries[0][0];
-      for (const [arch, w] of entries) {
-        // Weaver strict 120s+ gate
-        if (arch === 'e_weaver' && this.time < 120) continue;
-        if (roll <= w) {
-          chosen = arch;
-          break;
-        }
-        roll -= w;
+    const entries = Object.entries(phase.weights) as Array<[EnemyArchetypeId, number]>;
+    const packSize = Math.min(4, 1 + Math.floor((this.player.level + this.time / 50) / 4));
+
+    while (this.spawnAccumulator >= effectiveInterval) {
+      this.spawnAccumulator -= effectiveInterval;
+      if (this.enemies.activeCount >= effectiveMaxActive) break;
+
+      const surgePack = this.enemies.activeCount < minActiveFloor ? packSize : 1;
+      const baseAng = this.rng.range(0, Math.PI * 2);
+
+      for (let p = 0; p < surgePack; p++) {
+        if (this.enemies.activeCount >= effectiveMaxActive) break;
+        const chosen = this.pickWaveArchetype(entries);
+        const ang =
+          surgePack > 1
+            ? baseAng + (p / surgePack) * Math.PI * 2 + this.rng.range(-0.28, 0.28)
+            : baseAng;
+        const dist =
+          surgePack > 1 || underFloor
+            ? this.rng.range(12.6, 15.6)
+            : this.rng.range(13.2, 16.8);
+        const sx = this.player.x + Math.cos(ang) * dist;
+        const sz = this.player.z + Math.sin(ang) * dist;
+        const isElite = this.time > 45 && this.rng.chance(this.firewallSurgeActive ? 0.08 : 0.03);
+        this.spawnEnemy(chosen, sx, sz, isElite, false);
       }
-      if (chosen === 'e_weaver' && this.time < 120) {
-        chosen = 'e_crawler';
-      }
-
-      const ang = this.rng.range(0, Math.PI * 2);
-      const dist = this.rng.range(16.5, 22.5);
-      const sx = this.player.x + Math.cos(ang) * dist;
-      const sz = this.player.z + Math.sin(ang) * dist;
-      const isElite = this.time > 45 && this.rng.chance(this.firewallSurgeActive ? 0.08 : 0.03);
-      this.spawnEnemy(chosen, sx, sz, isElite, false);
     }
   }
 
@@ -1429,7 +1493,7 @@ export class GameSim {
         ty = 1.45 + Math.sin(ang * 2) * 0.25;
         bit.targetEnemyUid = priorityEnemy.uid;
       } else {
-        const orbitR = isTesla ? st.areaRadius : 2.25;
+        const orbitR = isTesla ? st.areaRadius : 2.85;
         tx = this.player.x + Math.cos(ang) * orbitR;
         tz = this.player.z + Math.sin(ang) * orbitR;
         ty = 1.2 + Math.sin(ang + i) * 0.24;
@@ -1797,11 +1861,21 @@ export class GameSim {
     this.bounceExclude.clear();
     if (firstIdx === -1) return;
 
+    const firstTarget = this.enemies.items[firstIdx];
+    const mDx = firstTarget.x - curX;
+    const mDz = firstTarget.z - curZ;
+    const mDist = Math.max(0.01, Math.hypot(mDx, mDz));
+    const muzzleOffset = Math.min(0.75, mDist * 0.4);
+
     const hasDiffraction = this.activeSynergies.has('syn_prism_diffraction');
     const isWeb = sourceId === 'evo_rail_web';
     const maxHops = 1 + st.bounces;
     const beamPoints: Array<{ x: number; y: number; z: number }> = [
-      { x: curX, y: 1.05, z: curZ },
+      {
+        x: curX + (mDx / mDist) * muzzleOffset,
+        y: 1.05,
+        z: curZ + (mDz / mDist) * muzzleOffset,
+      },
     ];
     const hitEnemies: EnemyEntity[] = [];
 
@@ -2207,6 +2281,63 @@ export class GameSim {
           }
           if (hz.tickTimer > 0) hz.tickTimer -= dt;
         }
+      } else if (hz.kind === 'mortar_strike') {
+        if (hz.elapsed >= hz.duration) {
+          const dImpact = Math.hypot(this.player.x - hz.x2, this.player.z - hz.z2);
+          if (isDashing && dImpact <= hz.radius + this.player.radius + 0.85) {
+            this.triggerPerfectDodge(this.player.x, this.player.z);
+          } else if (!isDashing && dImpact <= hz.radius + this.player.radius) {
+            this.damagePlayer(hz.damage, hz.sourceId, hz.sourceName, hz.x2, hz.z2, 'hazard');
+          }
+
+          this.vfxEvents.push(
+            { kind: 'explosion', x: hz.x2, y: 0.2, z: hz.z2, radius: hz.radius, colorHex: 0xff2244 },
+            { kind: 'floor_pulse', x: hz.x2, z: hz.z2, strength: 0.85, radius: hz.radius * 2.1, colorHex: 0xff2244 }
+          );
+
+          const pool = this.hazards.alloc();
+          if (pool) {
+            pool.kind = 'magma_pool';
+            pool.isEnemyHazard = true;
+            pool.sourceId = hz.sourceId;
+            pool.sourceName = hz.sourceName;
+            pool.x = hz.x2;
+            pool.z = hz.z2;
+            pool.radius = 2.25;
+            pool.damage = Math.round(14 * DIFFICULTIES[this.difficulty].enemyDmgMult);
+            pool.duration = 3.6;
+            pool.tickTimer = 0.15;
+          }
+
+          this.hazards.releaseAtActiveListPos(i);
+          continue;
+        }
+      } else if (hz.kind === 'magma_pool') {
+        if (hz.tickTimer > 0) hz.tickTimer -= dt;
+        const dPool = Math.hypot(this.player.x - hz.x, this.player.z - hz.z);
+        if (dPool <= hz.radius + this.player.radius + (isDashing ? 0.55 : 0)) {
+          if (isDashing && !hz.grazedByDash) {
+            hz.grazedByDash = true;
+            this.triggerPerfectDodge(this.player.x, this.player.z);
+          } else if (!isDashing && dPool <= hz.radius + this.player.radius && hz.tickTimer <= 0) {
+            hz.tickTimer = 0.45;
+            this.damagePlayer(hz.damage, hz.sourceId, hz.sourceName, hz.x, hz.z, 'hazard');
+          }
+        }
+      } else if (hz.kind === 'pulsar_charge') {
+        const owner = hz.angle > 0 ? this.findActiveEnemyByUid(Math.round(hz.angle)) : null;
+        if (owner) {
+          hz.x = owner.x;
+          hz.z = owner.z;
+        } else if (hz.angle > 0) {
+          this.hazards.releaseAtActiveListPos(i);
+          continue;
+        }
+      } else if (hz.kind === 'phantom_sigil') {
+        if (hz.angle > 0 && !this.findActiveEnemyByUid(Math.round(hz.angle))) {
+          this.hazards.releaseAtActiveListPos(i);
+          continue;
+        }
       }
 
       if (hz.elapsed >= hz.duration) {
@@ -2248,27 +2379,36 @@ export class GameSim {
       // Archetype specific AI
       if (e.archetype === 'e_sniper') {
         if (e.telegraphTimer > 0) {
-          e.telegraphTimer -= dt;
-          if (e.telegraphTimer <= 0) {
-            const aimDx = e.telegraphX - e.x;
-            const aimDz = e.telegraphZ - e.z;
-            const aimDist = Math.max(0.01, Math.hypot(aimDx, aimDz));
-            this.spawnEnemyBullet(
-              'e_sniper',
-              ENEMY_ARCHETYPES.e_sniper.name,
-              e.x,
-              e.z,
-              (aimDx / aimDist) * 16.5,
-              (aimDz / aimDist) * 16.5,
-              0.34,
-              Math.round(18 * DIFFICULTIES[this.difficulty].enemyDmgMult),
-              3.5
-            );
-            e.attackTimer = 2.8;
+          if (dist > 14.5) {
+            e.telegraphTimer = 0;
+            e.attackTimer = 0.75;
+          } else {
+            e.yaw = Math.atan2(e.telegraphX - e.x, e.telegraphZ - e.z);
+            e.telegraphTimer -= dt;
+            if (e.telegraphTimer <= 0) {
+              const aimDx = e.telegraphX - e.x;
+              const aimDz = e.telegraphZ - e.z;
+              const aimDist = Math.max(0.01, Math.hypot(aimDx, aimDz));
+              this.spawnEnemyBullet(
+                'e_sniper',
+                ENEMY_ARCHETYPES.e_sniper.name,
+                e.x,
+                e.z,
+                (aimDx / aimDist) * 16.5,
+                (aimDz / aimDist) * 16.5,
+                0.34,
+                Math.round(18 * DIFFICULTIES[this.difficulty].enemyDmgMult),
+                3.5,
+                'lance'
+              );
+              e.attackTimer = 2.8;
+            }
           }
         } else {
-          // Maintain ~10.5m firing distance
-          const moveSign = dist > 12.0 ? 1 : dist < 7.5 ? -0.7 : 0.15;
+          // Strict on-screen caster gate: advance until visibly inside combat viewport!
+          const onScreen =
+            dist <= 11.8 && Math.abs(e.x - px) <= 11.5 && Math.abs(e.z - pz) <= 9.2;
+          const moveSign = !onScreen || dist > 9.6 ? 1 : dist < 6.6 ? -0.65 : 0.15;
           e.vx = dirX * e.speed * moveSign;
           e.vz = dirZ * e.speed * moveSign;
           e.x += e.vx * dt;
@@ -2276,7 +2416,11 @@ export class GameSim {
           e.yaw = Math.atan2(dirX, dirZ);
 
           e.attackTimer -= dt;
-          if (e.attackTimer <= 0 && dist <= 18.5) {
+          const nowOnScreen =
+            Math.hypot(px - e.x, pz - e.z) <= 11.8 &&
+            Math.abs(e.x - px) <= 11.5 &&
+            Math.abs(e.z - pz) <= 9.2;
+          if (e.attackTimer <= 0 && nowOnScreen) {
             e.telegraphTimer = 1.05;
             e.telegraphX = px;
             e.telegraphZ = pz;
@@ -2286,11 +2430,11 @@ export class GameSim {
         if (e.telegraphTimer > 0) {
           e.telegraphTimer -= dt;
           if (e.telegraphTimer <= 0) {
-            e.chargeActiveTimer = 0.62;
+            e.chargeActiveTimer = 0.58;
           }
         } else if (e.chargeActiveTimer > 0) {
           e.chargeActiveTimer -= dt;
-          const chargeSpd = e.speed * 4.2;
+          const chargeSpd = e.speed * 4.05;
           e.vx = e.chargeDirX * chargeSpd;
           e.vz = e.chargeDirZ * chargeSpd;
           e.x += e.vx * dt;
@@ -2307,16 +2451,16 @@ export class GameSim {
           e.yaw = Math.atan2(dirX, dirZ);
 
           e.attackTimer -= dt;
-          if (e.attackTimer <= 0 && dist <= 14.5) {
+          if (e.attackTimer <= 0 && dist <= 10.8) {
             e.telegraphTimer = 0.85;
             e.chargeDirX = dirX;
             e.chargeDirZ = dirZ;
-            e.telegraphX = e.x + dirX * 15.0;
-            e.telegraphZ = e.z + dirZ * 15.0;
+            e.telegraphX = e.x + dirX * 9.2;
+            e.telegraphZ = e.z + dirZ * 9.2;
           }
         }
       } else if (e.archetype === 'e_weaver') {
-        const moveSign = dist > 9.5 ? 1 : 0.2;
+        const moveSign = dist > 9.0 ? 1 : 0.2;
         e.vx = dirX * e.speed * moveSign - dirZ * e.speed * 0.45;
         e.vz = dirZ * e.speed * moveSign + dirX * e.speed * 0.45;
         e.x += e.vx * dt;
@@ -2324,24 +2468,207 @@ export class GameSim {
         e.yaw = Math.atan2(dirX, dirZ);
 
         e.attackTimer -= dt;
-        if (e.attackTimer <= 0 && dist <= 16.0) {
+        if (e.attackTimer <= 0 && dist <= 11.5) {
           e.attackTimer = 4.2;
           const perpX = -dirZ;
           const perpZ = dirX;
+          const anchorX = px * 0.72 + e.x * 0.28;
+          const anchorZ = pz * 0.72 + e.z * 0.28;
           const hz = this.hazards.alloc();
           if (hz) {
             hz.kind = 'weaver_laser';
             hz.isEnemyHazard = true;
             hz.sourceId = 'e_weaver';
             hz.sourceName = ENEMY_ARCHETYPES.e_weaver.name;
-            hz.x = px - perpX * 6.5;
-            hz.z = pz - perpZ * 6.5;
-            hz.x2 = px + perpX * 6.5;
-            hz.z2 = pz + perpZ * 6.5;
-            hz.width = 0.52;
+            hz.x = anchorX - perpX * 3.1;
+            hz.z = anchorZ - perpZ * 3.1;
+            hz.x2 = anchorX + perpX * 3.1;
+            hz.z2 = anchorZ + perpZ * 3.1;
+            hz.width = 0.48;
             hz.damage = Math.round(17 * DIFFICULTIES[this.difficulty].enemyDmgMult);
             hz.telegraphTimer = 0.95;
             hz.duration = 2.8;
+          }
+        }
+      } else if (e.archetype === 'e_mortar') {
+        if (e.chargeActiveTimer > 0) {
+          e.chargeActiveTimer = Math.max(0, e.chargeActiveTimer - dt);
+        }
+        const onScreen =
+          dist <= 12.2 && Math.abs(e.x - px) <= 11.8 && Math.abs(e.z - pz) <= 9.6;
+        const moveSign = !onScreen || dist > 10.6 ? 1 : dist < 7.5 ? -0.6 : 0.12;
+        e.vx = dirX * e.speed * moveSign - dirZ * e.speed * 0.22;
+        e.vz = dirZ * e.speed * moveSign + dirX * e.speed * 0.22;
+        e.x += e.vx * dt;
+        e.z += e.vz * dt;
+        e.yaw = Math.atan2(dirX, dirZ);
+
+        e.attackTimer -= dt;
+        if (e.attackTimer <= 0 && onScreen) {
+          e.attackTimer = 3.25;
+          e.chargeActiveTimer = 0.28;
+          const hz = this.hazards.alloc();
+          if (hz) {
+            hz.kind = 'mortar_strike';
+            hz.isEnemyHazard = true;
+            hz.sourceId = 'e_mortar';
+            hz.sourceName = ENEMY_ARCHETYPES.e_mortar.name;
+            hz.x = e.x;
+            hz.z = e.z;
+            hz.x2 = px + this.player.vx * 0.25;
+            hz.z2 = pz + this.player.vz * 0.25;
+            hz.radius = 2.25;
+            hz.damage = Math.round(20 * DIFFICULTIES[this.difficulty].enemyDmgMult);
+            hz.duration = 1.15;
+          }
+        }
+      } else if (e.archetype === 'e_pulsar') {
+        if (e.telegraphTimer > 0) {
+          e.spinPhase += dt * 5.2;
+          e.telegraphTimer -= dt;
+          if (e.telegraphTimer <= 0) {
+            const wave = this.hazards.alloc();
+            if (wave) {
+              wave.kind = 'boss_shockwave';
+              wave.isEnemyHazard = true;
+              wave.sourceId = 'e_pulsar';
+              wave.sourceName = ENEMY_ARCHETYPES.e_pulsar.name;
+              wave.x = e.x;
+              wave.z = e.z;
+              wave.radius = 0.9;
+              wave.maxRadius = 8.5;
+              wave.width = 0.48;
+              wave.expandSpeed = 6.6;
+              wave.damage = Math.round(18 * DIFFICULTIES[this.difficulty].enemyDmgMult);
+              wave.duration = 3.0;
+            }
+            const baseAng = Math.atan2(pz - e.z, px - e.x);
+            for (let k = 0; k < 5; k++) {
+              const ang = baseAng + (k / 5) * Math.PI * 2;
+              this.spawnEnemyBullet(
+                'e_pulsar',
+                ENEMY_ARCHETYPES.e_pulsar.name,
+                e.x + Math.cos(ang) * 0.7,
+                e.z + Math.sin(ang) * 0.7,
+                Math.cos(ang) * 8.4,
+                Math.sin(ang) * 8.4,
+                0.38,
+                Math.round(17 * DIFFICULTIES[this.difficulty].enemyDmgMult),
+                3.8,
+                'saw_disc'
+              );
+            }
+            this.vfxEvents.push({
+              kind: 'floor_pulse',
+              x: e.x,
+              z: e.z,
+              strength: 0.95,
+              radius: 8.5,
+              colorHex: 0xff1e56,
+            });
+            e.attackTimer = 3.6;
+          }
+        } else {
+          const onScreen =
+            dist <= 12.2 && Math.abs(e.x - px) <= 11.6 && Math.abs(e.z - pz) <= 9.4;
+          const moveSign = !onScreen || dist > 8.8 ? 1 : dist < 6.0 ? -0.55 : 0.15;
+          e.vx = dirX * e.speed * moveSign - dirZ * e.speed * 0.28;
+          e.vz = dirZ * e.speed * moveSign + dirX * e.speed * 0.28;
+          e.x += e.vx * dt;
+          e.z += e.vz * dt;
+          e.yaw = Math.atan2(dirX, dirZ);
+
+          e.attackTimer -= dt;
+          if (e.attackTimer <= 0 && onScreen) {
+            e.telegraphTimer = 0.8;
+            const chg = this.hazards.alloc();
+            if (chg) {
+              chg.kind = 'pulsar_charge';
+              chg.isEnemyHazard = true;
+              chg.sourceId = 'e_pulsar';
+              chg.sourceName = ENEMY_ARCHETYPES.e_pulsar.name;
+              chg.x = e.x;
+              chg.z = e.z;
+              chg.radius = 2.6;
+              chg.duration = 0.8;
+              chg.telegraphTimer = 0.8;
+              chg.angle = e.uid;
+            }
+          }
+        }
+      } else if (e.archetype === 'e_phantom') {
+        if (e.chargeActiveTimer > 0) {
+          e.chargeActiveTimer = Math.max(0, e.chargeActiveTimer - dt);
+        }
+        if (e.telegraphTimer > 0) {
+          e.vx = 0;
+          e.vz = 0;
+          e.yaw = Math.atan2(e.telegraphX - e.x, e.telegraphZ - e.z);
+          e.telegraphTimer -= dt;
+          if (e.telegraphTimer <= 0) {
+            this.vfxEvents.push({
+              kind: 'hit_spark',
+              x: e.x,
+              y: 0.9,
+              z: e.z,
+              colorHex: 0xff1744,
+              isCrit: true,
+            });
+            e.x = e.telegraphX;
+            e.z = e.telegraphZ;
+            e.yaw = Math.atan2(px - e.x, pz - e.z);
+            e.chargeActiveTimer = 0.32;
+            e.contactCooldown = Math.max(e.contactCooldown, 0.45);
+
+            const cleaveDist = Math.hypot(px - e.x, pz - e.z);
+            if (isDashing && cleaveDist <= 2.15 + this.player.radius + 0.85) {
+              this.triggerPerfectDodge(px, pz);
+            } else if (!isDashing && cleaveDist <= 2.15 + this.player.radius) {
+              this.damagePlayer(
+                Math.round(22 * DIFFICULTIES[this.difficulty].enemyDmgMult),
+                'e_phantom',
+                ENEMY_ARCHETYPES.e_phantom.name,
+                e.x,
+                e.z,
+                'hazard'
+              );
+            }
+
+            this.vfxEvents.push(
+              { kind: 'explosion', x: e.x, y: 0.7, z: e.z, radius: 2.15, colorHex: 0xff1744 },
+              { kind: 'floor_pulse', x: e.x, z: e.z, strength: 0.9, radius: 4.8, colorHex: 0xff1744 }
+            );
+            e.attackTimer = 3.1;
+          }
+        } else {
+          e.vx = dirX * e.speed;
+          e.vz = dirZ * e.speed;
+          e.x += e.vx * dt;
+          e.z += e.vz * dt;
+          e.yaw = Math.atan2(dirX, dirZ);
+
+          e.attackTimer -= dt;
+          const onScreen =
+            dist <= 11.0 && Math.abs(e.x - px) <= 11.0 && Math.abs(e.z - pz) <= 9.2;
+          if (e.attackTimer <= 0 && onScreen) {
+            const tx = px - dirX * 1.0;
+            const tz = pz - dirZ * 1.0;
+            e.telegraphTimer = 0.8;
+            e.telegraphX = tx;
+            e.telegraphZ = tz;
+            const sig = this.hazards.alloc();
+            if (sig) {
+              sig.kind = 'phantom_sigil';
+              sig.isEnemyHazard = true;
+              sig.sourceId = 'e_phantom';
+              sig.sourceName = ENEMY_ARCHETYPES.e_phantom.name;
+              sig.x = tx;
+              sig.z = tz;
+              sig.radius = 2.15;
+              sig.duration = 0.8;
+              sig.telegraphTimer = 0.8;
+              sig.angle = e.uid;
+            }
           }
         }
       } else if (e.archetype === 'e_vanguard') {
@@ -2366,7 +2693,8 @@ export class GameSim {
               Math.sin(ang) * 9.5,
               0.38,
               Math.round(20 * DIFFICULTIES[this.difficulty].enemyDmgMult),
-              4.2
+              4.2,
+              'saw_disc'
             );
           }
         }
@@ -2444,12 +2772,13 @@ export class GameSim {
           Math.sin(ang) * (isPhase2 ? 10.5 : 8.8),
           0.42,
           Math.round(24 * DIFFICULTIES[this.difficulty].enemyDmgMult),
-          5.0
+          5.0,
+          'void_orb'
         );
       }
     }
 
-    // Attack 2: Expanding 3D crimson shockwave ring (+ Phase 2 cross laser)
+    // Attack 2: Expanding 3D crimson shockwave ring (+ Phase 2 local 7.6m plasma barrier)
     boss.secondaryTimer -= dt;
     if (boss.secondaryTimer <= 0) {
       boss.secondaryTimer = isPhase2 ? 3.2 : 4.4;
@@ -2462,11 +2791,11 @@ export class GameSim {
           hz.isEnemyHazard = true;
           hz.sourceId = 'boss_omega';
           hz.sourceName = ENEMY_ARCHETYPES.boss_omega.name;
-          hz.x = this.player.x - 9.0;
+          hz.x = this.player.x - 3.8;
           hz.z = this.player.z;
-          hz.x2 = this.player.x + 9.0;
+          hz.x2 = this.player.x + 3.8;
           hz.z2 = this.player.z;
-          hz.width = 0.65;
+          hz.width = 0.56;
           hz.damage = Math.round(26 * DIFFICULTIES[this.difficulty].enemyDmgMult);
           hz.telegraphTimer = 0.85;
           hz.duration = 2.2;
@@ -2511,13 +2840,15 @@ export class GameSim {
     vz: number,
     radius: number,
     damage: number,
-    maxLife: number
+    maxLife: number,
+    visualKind: EnemyBulletVisualKind = 'void_orb'
   ): EnemyBullet | null {
     const b = this.enemyBullets.alloc();
     if (!b) return null;
     b.uid = this.uidCounter++;
     b.sourceArchetype = sourceArchetype;
     b.sourceName = sourceName;
+    b.visualKind = visualKind;
     b.x = x;
     b.z = z;
     b.vx = vx;

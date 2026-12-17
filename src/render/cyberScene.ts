@@ -18,10 +18,10 @@ export class CyberScene {
   readonly bloomPass: UnrealBloomPass;
   private envTexture: THREE.Texture | null = null;
 
-  // Stage-B closer 2.5D tactical framing: height = 20.5m, zOffset = +16.2m (~51.7° pitch)
-  private readonly camPos = new THREE.Vector3(0, 20.5, 16.2);
+  // v1.2 closer 2.5D tactical framing: height = 17.4m, zOffset = +13.6m (~52.0° pitch)
+  private readonly camPos = new THREE.Vector3(0, 17.4, 13.6);
   private readonly camLookAt = new THREE.Vector3(0, 0, 0);
-  private currentFov = 38;
+  private currentFov = 36.5;
   private shakeStrength = 0;
   private shakePhase = 0;
   private lowPerf = false;
@@ -47,17 +47,18 @@ export class CyberScene {
     this.renderer.setSize(width, height, false);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.toneMappingExposure = 0.96;
     this.renderer.setClearColor(0x040710, 1);
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x040710);
     this.scene.fog = new THREE.FogExp2(0x040710, 0.0132);
 
-    // Studio IBL environment so dark charcoal-titanium & obsidian mecha bevels gleam crisply
+    // Studio IBL environment (softened sigma + balanced intensity so horizontal mecha wings/halos gleam without mirror blowout!)
     const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.envTexture = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.envTexture = pmrem.fromScene(new RoomEnvironment(), 0.08).texture;
     this.scene.environment = this.envTexture;
+    this.scene.environmentIntensity = 0.52;
     pmrem.dispose();
 
     const hemi = new THREE.HemisphereLight(0x5b95dc, 0x080c18, 0.92);
@@ -71,19 +72,19 @@ export class CyberScene {
     rimLight.position.set(-16, 14, -18);
     this.scene.add(rimLight);
 
-    this.camera = new THREE.PerspectiveCamera(38, width / height, 0.5, 220);
+    this.camera = new THREE.PerspectiveCamera(36.5, width / height, 0.5, 220);
     this.camera.position.copy(this.camPos);
     this.camera.lookAt(this.camLookAt);
 
     const isWebGL2 = this.renderer.capabilities.isWebGL2;
-    const bloomScale = this.lowPerf ? 0.75 : 1.0;
+    const bloomScale = this.lowPerf ? 0.5 : 0.65;
     const rtType = isWebGL2 ? THREE.HalfFloatType : THREE.UnsignedByteType;
     const hdrTarget = new THREE.WebGLRenderTarget(
       Math.max(1, Math.floor(width * dpr)),
       Math.max(1, Math.floor(height * dpr)),
       {
         type: rtType,
-        samples: isWebGL2 && !this.lowPerf ? 4 : 0,
+        samples: isWebGL2 && !this.lowPerf ? 2 : 0,
       }
     );
 
@@ -99,9 +100,9 @@ export class CyberScene {
         Math.max(1, Math.floor(width * bloomScale)),
         Math.max(1, Math.floor(height * bloomScale))
       ),
-      0.56,
-      0.3,
-      0.9
+      0.32,
+      0.22,
+      2.15
     );
     this.composer.addPass(this.bloomPass);
 
@@ -141,7 +142,7 @@ export class CyberScene {
     if (this.showcaseMode) {
       // Dramatic 3D panoramic mecha showcase for Title / Character Select
       const isDesktopWide = this.camera.aspect >= 1.1;
-      const targetFov = 35.0;
+      const targetFov = 34.5;
       this.currentFov += (targetFov - this.currentFov) * Math.min(1, dt * 10);
       if (Math.abs(this.camera.fov - this.currentFov) > 0.01) {
         this.camera.fov = this.currentFov;
@@ -149,23 +150,23 @@ export class CyberScene {
       }
       // Shift lookAt slightly left on wide desktop so the 3D Sculta mecha stands prominently center-right!
       const offsetX = isDesktopWide ? -1.45 : 0.0;
-      this.camLookAt.set(heroX + offsetX, 1.05, heroZ);
-      this.camPos.set(heroX + offsetX + 0.55, 4.15, heroZ + 6.9);
+      this.camLookAt.set(heroX + offsetX, 1.18, heroZ);
+      this.camPos.set(heroX + offsetX + 0.58, 4.28, heroZ + 6.95);
       this.camera.position.copy(this.camPos);
       this.camera.lookAt(this.camLookAt);
       return;
     }
 
-    // Active 2.5D combat framing (height = 20.5m, zOffset = +16.2m)
-    const targetFov = isDashing ? 40.0 : isBulletTime ? 36.8 : 38.0;
+    // Active 2.5D combat framing (height = 17.4m, zOffset = +13.6m, ~16% closer hero clarity)
+    const targetFov = isDashing ? 38.5 : isBulletTime ? 35.2 : 36.5;
     this.currentFov += (targetFov - this.currentFov) * Math.min(1, dt * 12);
     if (Math.abs(this.camera.fov - this.currentFov) > 0.01) {
       this.camera.fov = this.currentFov;
       this.camera.updateProjectionMatrix();
     }
 
-    const leadX = heroVx * 0.09;
-    const leadZ = heroVz * 0.09;
+    const leadX = heroVx * 0.085;
+    const leadZ = heroVz * 0.085;
     const desiredLookX = heroX + leadX;
     const desiredLookZ = heroZ + leadZ;
 
@@ -185,8 +186,8 @@ export class CyberScene {
 
     this.camPos.set(
       this.camLookAt.x + shakeX,
-      20.5,
-      this.camLookAt.z + 16.2 + shakeZ
+      17.4,
+      this.camLookAt.z + 13.6 + shakeZ
     );
 
     this.camera.position.copy(this.camPos);
@@ -206,7 +207,10 @@ export class CyberScene {
     this.renderer.setSize(w, h, false);
     this.composer.setPixelRatio(dpr);
     this.composer.setSize(w, h);
-    this.bloomPass.resolution.set(w, h);
+    this.bloomPass.resolution.set(
+      Math.max(1, Math.floor(w * (this.lowPerf ? 0.5 : 0.65))),
+      Math.max(1, Math.floor(h * (this.lowPerf ? 0.5 : 0.65)))
+    );
   }
 
   render(): void {

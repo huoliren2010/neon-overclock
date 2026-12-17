@@ -56,6 +56,8 @@ export class HeroAnimator {
   private readonly locatorMat: THREE.ShaderMaterial;
   private readonly spotlightBeam: THREE.Mesh;
   private readonly spotlightMat: THREE.ShaderMaterial;
+  private readonly heroKeyLight: THREE.PointLight;
+  private readonly heroRimLight: THREE.PointLight;
 
   private activeHeroId: HeroId | null = null;
   private modelWrapper: THREE.Group | null = null;
@@ -77,13 +79,13 @@ export class HeroAnimator {
     this.scene.add(this.root);
     this.scene.add(this.ghostRoot);
 
-    // 1. High-Contrast Directional Cyan-Gold Foot Reticle Ring (sharp heading spearhead + 500-mob readability!)
-    const ringGeo = new THREE.PlaneGeometry(3.25, 3.25);
+    // 1. High-Contrast Directional Cyan-Gold Outer Foot Reticle Ring (zero center floor haze!)
+    const ringGeo = new THREE.PlaneGeometry(3.4, 3.4);
     ringGeo.rotateX(-Math.PI / 2);
     this.locatorMat = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
-      depthTest: false,
+      depthTest: true,
       blending: THREE.AdditiveBlending,
       toneMapped: false,
       uniforms: {
@@ -111,30 +113,30 @@ export class HeroAnimator {
 
         void main() {
           float r = length(vUv);
-          if (r > 0.98) discard;
+          // Strict center clear-out (r < 0.68 => centerGlow = 0.0) so floor under Striker stays dark & high-contrast!
+          if (r > 0.98 || r < 0.68) discard;
           float ang = atan(vUv.x, vUv.y); // -PI..PI, 0 at +Z forward
           float normAng = (ang + 3.14159265) / 6.2831853;
 
-          // Soft cyan-gold center ground pool + crisp inner hitbox ring
-          float centerGlow = (1.0 - smoothstep(0.0, 0.50, r)) * 0.14;
-          float innerRing = 1.0 - smoothstep(0.0, 0.042, abs(r - 0.50));
+          // Razor-sharp outer tactical ring (r = 0.74..0.96)
+          float innerRing = 1.0 - smoothstep(0.0, 0.024, abs(r - 0.755));
 
-          // Prominent directional forward spearhead arrow (+Z forward)
-          float spearAng = smoothstep(0.90, 0.996, cos(ang));
-          float spearRad = smoothstep(0.50, 0.62, r) * (1.0 - smoothstep(0.84, 0.96, r));
-          float fwdSpear = spearAng * spearRad;
+          // Prominent directional forward gold heading arrow (+Z forward, r = 0.75..0.96)
+          float spearHalfW = mix(0.22, 0.015, clamp((r - 0.75) / 0.21, 0.0, 1.0));
+          float fwdSpear = (1.0 - smoothstep(spearHalfW * 0.6, spearHalfW, abs(ang)))
+            * smoothstep(0.74, 0.77, r) * (1.0 - smoothstep(0.94, 0.97, r));
 
           // Outer 4 gold tactical brackets + segmented Ult charge arc
-          float outerMask = 1.0 - smoothstep(0.0, 0.04, abs(r - 0.74));
-          float cardinalGold = outerMask * smoothstep(0.76, 0.95, abs(cos(ang * 2.0)));
+          float outerMask = 1.0 - smoothstep(0.0, 0.025, abs(r - 0.85));
+          float cardinalGold = outerMask * smoothstep(0.78, 0.95, abs(cos(ang * 2.0)));
           float segs = step(0.18, fract(normAng * 12.0 + uTime * 0.15));
           float ultArc = step(normAng, uUltRatio) * outerMask * segs;
 
           vec3 col =
-            uPrimaryColor * (centerGlow + innerRing * (1.2 + 0.35 * uDashReady)) +
-            uGoldColor * (fwdSpear * 2.1 + cardinalGold * 1.45 + ultArc * 1.7);
-          float alpha = clamp(centerGlow + innerRing * 0.88 + fwdSpear + cardinalGold * 0.85 + ultArc * 0.9, 0.0, 0.94);
-          if (alpha < 0.01) discard;
+            uPrimaryColor * (innerRing * (1.2 + 0.35 * uDashReady)) +
+            uGoldColor * (fwdSpear * 2.15 + cardinalGold * 1.45 + ultArc * 1.65);
+          float alpha = clamp(innerRing * 0.88 + fwdSpear * 0.96 + cardinalGold * 0.85 + ultArc * 0.88, 0.0, 0.94);
+          if (alpha < 0.015) discard;
           gl_FragColor = vec4(col, alpha);
         }
       `,
@@ -144,7 +146,16 @@ export class HeroAnimator {
     this.locatorRing.renderOrder = 22;
     this.root.add(this.locatorRing);
 
-    // 2. Soft Vertical Cyan-Gold Spotlight Beacon (keeps Striker position 100% readable in 520-mob swarm)
+    // 2. Dedicated Hero Follow Key PointLight & Rim Fill PointLight
+    this.heroKeyLight = new THREE.PointLight(0xeef8ff, 3.6, 9.5, 1.3);
+    this.heroKeyLight.position.set(0.9, 3.6, 1.8);
+    this.root.add(this.heroKeyLight);
+
+    this.heroRimLight = new THREE.PointLight(0x38f8ff, 2.1, 7.5, 1.4);
+    this.heroRimLight.position.set(-0.9, 2.6, -1.8);
+    this.root.add(this.heroRimLight);
+
+    // 3. Spotlight cylinder disabled so zero hazy mist obscures the Striker's torso
     const spotGeo = new THREE.CylinderGeometry(0.68, 1.18, 3.6, 24, 1, true);
     spotGeo.translate(0, 1.8, 0);
     this.spotlightMat = new THREE.ShaderMaterial({
@@ -159,33 +170,21 @@ export class HeroAnimator {
       },
       vertexShader: /* glsl */ `
         varying vec2 vUv;
-        varying vec3 vViewNorm;
         void main() {
           vUv = uv;
-          vViewNorm = normalize(normalMatrix * normal + vec3(1e-5));
           gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
         }
       `,
       fragmentShader: /* glsl */ `
         precision highp float;
         varying vec2 vUv;
-        varying vec3 vViewNorm;
-        uniform vec3 uCyan;
-        uniform vec3 uGold;
-
         void main() {
-          // Soft cosine edge falloff so cylinder edges never appear hard
-          float edgeSoft = pow(max(0.0001, abs(vViewNorm.z)), 1.75);
-          float vFade = pow(max(0.0001, 1.0 - vUv.y), 2.1) * smoothstep(0.0, 0.08, vUv.y);
-          vec3 col = mix(uGold, uCyan, smoothstep(0.0, 0.45, vUv.y)) * 1.15;
-          float alpha = edgeSoft * vFade * 0.22;
-          if (alpha < 0.005) discard;
-          gl_FragColor = vec4(col, alpha);
+          discard;
         }
       `,
     });
     this.spotlightBeam = new THREE.Mesh(spotGeo, this.spotlightMat);
-    this.spotlightBeam.renderOrder = 16;
+    this.spotlightBeam.visible = false;
     this.root.add(this.spotlightBeam);
   }
 

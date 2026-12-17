@@ -79,6 +79,8 @@ async function bootstrap(): Promise<void> {
   const vfxRenderer = new VfxRenderer(cyberScene, floor, heroAnim, models, audio);
 
   heroAnim.reset(sim);
+  worldRenderer.prewarmShaders(cyberScene.renderer, cyberScene.camera);
+  vfxRenderer.prewarmShaders();
 
   const startNewRun = (heroId: HeroId) => {
     save.selectedHeroId = heroId;
@@ -328,6 +330,9 @@ async function bootstrap(): Promise<void> {
         'e_cube',
         'e_interceptor',
         'e_weaver',
+        'e_mortar',
+        'e_pulsar',
+        'e_phantom',
       ];
       let spawned = 0;
       for (let i = 0; i < count; i++) {

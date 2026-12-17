@@ -458,7 +458,7 @@ describe('NEON OVERCLOCK · 60Hz Deterministic Simulation Suite', () => {
 
   it('21. Sniper laser telegraph, Interceptor >>> dive runway & Weaver 120s+ laser blockade', () => {
     const sim = new GameSim({ heroId: 'hero_zero' });
-    const sniper = sim.spawnEnemy('e_sniper', 0, 10)!;
+    const sniper = sim.spawnEnemy('e_sniper', 0, 9.0)!;
     sniper.attackTimer = 0.02;
     sim.stepFrames(5);
     expect(sniper.telegraphTimer).toBeGreaterThan(0.5);

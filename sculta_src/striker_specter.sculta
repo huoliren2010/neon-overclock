@@ -1,89 +1,160 @@
 units("m")
 
 # ============================================================================
-# STRIKER 03: SPECTER-SWARM (幽影·蜂群) — Heavy Stealth Drone Commander
-# Nodes: chassis, sensor_head, missile_pod_l, missile_pod_r, tail_stabilizer
-# Forward: -Y (glTF +Z), Up: +Z (glTF +Y)
+# STRIKER 03: SPECTER-SWARM (幽影·蜂群) — Two-Tone Flagship Drone Commander
+# Exact Nodes: chassis, sensor_head, missile_pod_l, missile_pod_r, tail_stabilizer
+# Forward: -Y (glTF +Z), Up: +Z (glTF +Y), Grounded at Z = 0.00m
 # ============================================================================
 
-# --- 1. CHASSIS (Faceted Stealth Diamond Hull) ---
-_stealth_hull = loft([
-  (0.26, [(-0.14, -0.32), (0.14, -0.32), (0.28, -0.02), (0.18, 0.34), (-0.18, 0.34), (-0.28, -0.02)]),
-  (0.74, [(-0.22, -0.58), (0.22, -0.58), (0.46, -0.04), (0.29, 0.42), (-0.29, 0.42), (-0.46, -0.04)]),
-  (1.06, [(-0.16, -0.38), (0.16, -0.38), (0.33,  0.00), (0.21, 0.35), (-0.21, 0.35), (-0.33,  0.00)]),
-  (1.18, [(-0.09, -0.18), (0.09, -0.18), (0.19,  0.04), (0.12, 0.22), (-0.12, 0.22), (-0.19,  0.04)])
-], segs=8) | mat("stealth_slate", color=(0.13, 0.16, 0.19), metallic=0.82, roughness=0.32)
+# --- 1. CHASSIS (Two-Tone Gunmetal Underframe + Bright Pearl-Titanium Carapace) ---
+# Grounded Gunmetal-Carbon Leg Struts & Underbelly Core (#1c2536)
+_under_frame_r = extrude2d([
+  (0.15, -0.18), (0.28, -0.18), (0.28, 0.20), (0.15, 0.20)
+], 0.08, 0.56)
+  | add(extrude2d([
+    (0.32, -0.14), (0.48, -0.14), (0.48, 0.14), (0.32, 0.14)
+  ], 0.78, 1.08))
+  | mat("gunmetal_carbon", color=(0.11, 0.145, 0.212), metallic=0.84, roughness=0.34)
 
-_skid_r = loft([
-  (0.04, [(0.13, -0.26), (0.28, -0.26), (0.28, 0.24), (0.13, 0.24)]),
-  (0.36, [(0.09, -0.18), (0.24, -0.18), (0.24, 0.20), (0.09, 0.20)])
-], segs=8) | mat("stealth_slate", color=(0.13, 0.16, 0.19), metallic=0.82, roughness=0.32)
-_skids = _skid_r | mirror(x)
+_under_hull = extrude2d([
+  (-0.20, -0.48), (0.20, -0.48), (0.38, -0.02), (0.24, 0.42), (-0.24, 0.42), (-0.38, -0.02)
+], 0.34, 0.84)
+  | bevel(bottom_rim, 0.10, segs=1)
+  | mat("gunmetal_carbon", color=(0.11, 0.145, 0.212), metallic=0.84, roughness=0.34)
 
-_intake_bar = box(0.42, 0.08, 0.05, at=(0, -0.53, 0.74))
-  | mat("neon_amber", color=(1.0, 0.58, 0.05), emissive=(1.0, 0.52, 0.02), emissive_strength=3.5)
+# Armored Pearl-Titanium Sabaton Landing Skids & Knee Greaves (#d6e2ef)
+_skid_greave_r = extrude2d([
+  (0.11, -0.34), (0.33, -0.30), (0.32, 0.28), (0.12, 0.26)
+], 0.00, 0.14)
+  | add(extrude2d([
+    (0.13, -0.26), (0.31, -0.23), (0.30, 0.20), (0.13, 0.18)
+  ], 0.13, 0.36))
+  | mat("pearl_titanium", color=(0.84, 0.886, 0.937), metallic=0.78, roughness=0.22)
 
-chassis = _stealth_hull
-  | add(_skids)
-  | add(_intake_bar)
+# Bright Pearl-Titanium Upper Diamond Command Deck (#d6e2ef)
+_upper_deck = loft([
+  (0.78, [(-0.24, -0.58), (0.24, -0.58), (0.48, -0.04), (0.30, 0.44), (-0.30, 0.44), (-0.48, -0.04)]),
+  (1.06, [(-0.19, -0.44), (0.19, -0.44), (0.38,  0.00), (0.24, 0.40), (-0.24, 0.40), (-0.38,  0.00)]),
+  (1.20, [(-0.12, -0.24), (0.12, -0.24), (0.24,  0.02), (0.15, 0.30), (-0.15, 0.30), (-0.24,  0.02)])
+], segs=8) | mat("pearl_titanium", color=(0.84, 0.886, 0.937), metallic=0.78, roughness=0.22)
 
-# --- 2. SENSOR_HEAD (Multi-Eye Tactical Sensor Array Head) ---
-_head_shell = loft([
-  (1.21, [(-0.11, -0.36), (0.11, -0.36), (0.15, -0.13), (-0.15, -0.13)]),
-  (1.33, [(-0.13, -0.43), (0.13, -0.43), (0.16, -0.12), (-0.16, -0.12)]),
-  (1.42, [(-0.08, -0.30), (0.08, -0.30), (0.11, -0.12), (-0.11, -0.12)])
-], segs=8) | mat("gunmetal_deck", color=(0.27, 0.31, 0.36), metallic=0.85, roughness=0.25)
+# Broad Swept Silver-Platinum Outrigger Shoulder Pauldrons & Forearm Hardpoint Gauntlets (#b4cbe0)
+_outrigger_r = extrude2d([
+  (0.32, -0.28),
+  (0.76, -0.10),
+  (0.72,  0.24),
+  (0.32,  0.22)
+], 0.90, 1.12)
+  | bevel(top_rim, 0.035, segs=1)
+  | add(extrude2d([
+    (0.36, -0.50), (0.54, -0.46), (0.52, -0.10), (0.36, -0.10)
+  ], 0.72, 0.88))
+  | mat("silver_platinum", color=(0.706, 0.796, 0.878), metallic=0.80, roughness=0.22)
 
-_eye_array = box(0.05, 0.06, 0.04)
-  | mat("neon_amber", color=(1.0, 0.58, 0.05), emissive=(1.0, 0.52, 0.02), emissive_strength=3.5)
+# Crisp Inlaid Amber-Gold (#ffb02e) & Cyan (#38f8ff) Tactical Trim Strips
+_amber_inlays = box(0.36, 0.045, 0.042, at=(0, -0.56, 0.82))
+  | add(box(0.04, 0.22, 0.036, at=(0, -0.34, 1.16)))
+  | mat("neon_amber", color=(1.0, 0.69, 0.18), emissive=(1.0, 0.56, 0.06), emissive_strength=2.5)
 
-sensor_head = _head_shell
-  | add(_eye_array, at=[(0.0, -0.41, 1.32), (-0.075, -0.40, 1.31), (0.075, -0.40, 1.31)])
-  | pivot((0, -0.24, 1.21))
+_cyan_side_r = box(0.24, 0.036, 0.036, at=(0.54, -0.17, 1.10))
+  | rot(0, 0, 16)
+  | add(box(0.036, 0.18, 0.038, at=(0.53, -0.32, 0.80)))
+  | mat("specter_cyan", color=(0.22, 0.97, 1.0), emissive=(0.10, 0.88, 1.0), emissive_strength=2.5)
 
-# --- 3 & 4. MISSILE_POD_L & MISSILE_POD_R (Zenith Honeycomb Micro-Missile Pods) ---
+_side_rig = (
+  _under_frame_r
+  | add(_skid_greave_r)
+  | add(_outrigger_r)
+  | add(_cyan_side_r)
+) | mirror(x)
+
+chassis = (
+  _under_hull
+  | add(_upper_deck)
+  | add(_amber_inlays)
+  | add(_side_rig)
+) | decimate(ratio=0.40)
+
+# --- 2. SENSOR_HEAD (Pearl-Titanium Tactical Hood + Amber Tri-Optic + Cyan Antenna) ---
+_head_hood = loft([
+  (1.22, [(-0.13, -0.38), (0.13, -0.38), (0.17, -0.08), (-0.17, -0.08)]),
+  (1.36, [(-0.15, -0.46), (0.15, -0.46), (0.19, -0.06), (-0.19, -0.06)]),
+  (1.46, [(-0.10, -0.32), (0.10, -0.32), (0.14, -0.06), (-0.14, -0.06)])
+], segs=8) | mat("pearl_titanium", color=(0.84, 0.886, 0.937), metallic=0.78, roughness=0.22)
+
+_head_recess = box(0.26, 0.08, 0.08, at=(0, -0.42, 1.33))
+  | mat("gunmetal_carbon", color=(0.11, 0.145, 0.212), metallic=0.84, roughness=0.34)
+
+_optic_eye = box(0.048, 0.045, 0.038)
+  | mat("neon_amber", color=(1.0, 0.69, 0.18), emissive=(1.0, 0.56, 0.06), emissive_strength=2.6)
+
+_radar_crest = extrude2d([
+  (-0.022, -0.26), (0.022, -0.26), (0.016, -0.04), (-0.016, -0.04)
+], 1.44, 1.56) | mat("specter_cyan", color=(0.22, 0.97, 1.0), emissive=(0.10, 0.88, 1.0), emissive_strength=2.5)
+
+sensor_head = (
+  _head_hood
+  | add(_head_recess)
+  | add(_optic_eye, at=[(0.0, -0.45, 1.33), (-0.085, -0.44, 1.33), (0.085, -0.44, 1.33)])
+  | add(_radar_crest)
+) | decimate(ratio=0.58) | pivot((0, -0.22, 1.22))
+
+# --- 3 & 4. MISSILE_POD_L & MISSILE_POD_R (Pearl-Titanium Zenith Missile Housings + Amber Cells) ---
 _pod_poly = [
-  (-0.09, -0.19), (0.09, -0.19),
-  (0.14, -0.13),  (0.14, 0.13),
-  (0.09, 0.19),   (-0.09, 0.19),
-  (-0.14, 0.13),  (-0.14, -0.13)
+  (-0.11, -0.22), (0.11, -0.22),
+  (0.16, -0.14),  (0.16, 0.14),
+  (0.11, 0.22),   (-0.11, 0.22),
+  (-0.16, 0.14),  (-0.16, -0.14)
 ]
 
-_hex_cut = cyl(0.046, 0.09, segs=4)
-  | mat("neon_amber", color=(1.0, 0.58, 0.05), emissive=(1.0, 0.52, 0.02), emissive_strength=3.5)
+_cell_cut = cyl(0.048, 0.10, segs=4)
+  | mat("neon_amber", color=(1.0, 0.69, 0.18), emissive=(1.0, 0.56, 0.06), emissive_strength=2.6)
 
 _pod_cells = [
-  (-0.058, -0.08, 0.16), (0.058, -0.08, 0.16),
-  (-0.058,  0.08, 0.16), (0.058,  0.08, 0.16)
+  (-0.064, -0.09, 0.17), (0.064, -0.09, 0.17),
+  (-0.064,  0.09, 0.17), (0.064,  0.09, 0.17)
 ]
 
 def make_pod(s) = (
-  extrude2d(_pod_poly, -0.15, 0.18)
-    | mat("gunmetal_deck", color=(0.27, 0.31, 0.36), metallic=0.85, roughness=0.25)
-    | cut(_hex_cut, at=_pod_cells)
-    | rot(10, 15 * s, 0)
-    | move(s * 0.52, -0.02, 1.28)
+  extrude2d(_pod_poly, -0.14, 0.19)
+    | mat("pearl_titanium", color=(0.84, 0.886, 0.937), metallic=0.78, roughness=0.22)
+    | cut(_cell_cut, at=_pod_cells)
+    | add(
+      box(0.08, 0.22, 0.14, at=(-s * 0.15, 0.0, -0.06))
+        | mat("gunmetal_carbon", color=(0.11, 0.145, 0.212), metallic=0.84, roughness=0.34)
+    )
+    | add(
+      box(0.032, 0.26, 0.032, at=(s * 0.155, 0.0, 0.14))
+        | mat("specter_cyan", color=(0.22, 0.97, 1.0), emissive=(0.10, 0.88, 1.0), emissive_strength=2.5)
+    )
+    | decimate(ratio=0.68)
+    | rot(10, 14 * s, 0)
+    | move(s * 0.62, 0.00, 1.32)
 )
 
-missile_pod_r = make_pod(1)  | pivot(( 0.38, -0.02, 1.14))
-missile_pod_l = make_pod(-1) | pivot((-0.38, -0.02, 1.14))
+missile_pod_r = make_pod(1)  | pivot(( 0.48, 0.00, 1.16))
+missile_pod_l = make_pod(-1) | pivot((-0.48, 0.00, 1.16))
 
-# --- 5. TAIL_STABILIZER (Twin Canted V-Tail Vector Stabilizer) ---
-_tail_crossbar = loft([
-  (0.83, [(-0.22, 0.45), (0.22, 0.45), (0.18, 0.68), (-0.18, 0.68)]),
-  (0.93, [(-0.24, 0.45), (0.24, 0.45), (0.20, 0.70), (-0.20, 0.70)])
-], segs=8) | mat("carbon_dark", color=(0.06, 0.07, 0.09), metallic=0.55, roughness=0.48)
+# --- 5. TAIL_STABILIZER (Pearl-Titanium Canted V-Tail Fins + Connected Aft Boom) ---
+_tail_boom = extrude2d([
+  (-0.24, 0.36), (0.24, 0.36), (0.20, 0.72), (-0.20, 0.72)
+], 0.84, 0.95) | mat("gunmetal_carbon", color=(0.11, 0.145, 0.212), metallic=0.84, roughness=0.34)
 
 _vtail_r = loft([
-  (0.86, [(0.15, 0.48), (0.21, 0.48), (0.19, 0.69), (0.13, 0.69)]),
-  (1.42, [(0.39, 0.66), (0.44, 0.66), (0.42, 0.85), (0.37, 0.85)])
-], segs=8) | mat("stealth_slate", color=(0.13, 0.16, 0.19), metallic=0.82, roughness=0.32)
-_vtails = _vtail_r | mirror(x)
+  (0.90, [(0.16, 0.44), (0.23, 0.44), (0.21, 0.71), (0.14, 0.71)]),
+  (1.50, [(0.46, 0.66), (0.52, 0.66), (0.50, 0.89), (0.44, 0.89)])
+], segs=8) | mat("pearl_titanium", color=(0.84, 0.886, 0.937), metallic=0.78, roughness=0.22)
 
-_tail_vent = box(0.20, 0.05, 0.045, at=(0, 0.68, 0.88))
-  | mat("neon_amber", color=(1.0, 0.58, 0.05), emissive=(1.0, 0.52, 0.02), emissive_strength=3.5)
+_vtail_tip_r = box(0.036, 0.20, 0.036, at=(0.48, 0.77, 1.49))
+  | mat("specter_cyan", color=(0.22, 0.97, 1.0), emissive=(0.10, 0.88, 1.0), emissive_strength=2.5)
 
-tail_stabilizer = _tail_crossbar
+_vtails = (_vtail_r | add(_vtail_tip_r)) | mirror(x)
+
+_tail_thruster = box(0.22, 0.045, 0.042, at=(0, 0.71, 0.895))
+  | mat("neon_amber", color=(1.0, 0.69, 0.18), emissive=(1.0, 0.56, 0.06), emissive_strength=2.6)
+
+tail_stabilizer = (
+  _tail_boom
   | add(_vtails)
-  | add(_tail_vent)
-  | pivot((0, 0.46, 0.88))
+  | add(_tail_thruster)
+) | decimate(ratio=0.62) | pivot((0, 0.40, 0.90))

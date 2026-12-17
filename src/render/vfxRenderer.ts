@@ -124,11 +124,11 @@ function createVolumetricBeamShaderMaterial(initialHex: number): THREE.ShaderMat
         // Longitudinal energy flow waves + soft tapered end-caps (zero stiff rectangular cutoffs!)
         float flowA = 0.78 + 0.34 * sin(vUv.y * 22.0 - uTime * 28.0);
         float flowB = 0.85 + 0.25 * cos(vUv.y * 37.0 + uTime * 19.0);
-        float endCap = smoothstep(0.0, 0.07, vUv.y) * (1.0 - smoothstep(0.93, 1.0, vUv.y));
+        float endCap = smoothstep(0.0, 0.11, vUv.y) * (1.0 - smoothstep(0.89, 1.0, vUv.y));
 
-        vec3 hotCore = vec3(2.5, 2.6, 2.8) * core;
-        vec3 plasmaSheath = uColor * 1.85 * sheath * flowA * flowB;
-        float alpha = clamp((sheath * 0.82 + core) * endCap * uOpacity, 0.0, 0.96);
+        vec3 hotCore = vec3(1.95, 2.1, 2.3) * core;
+        vec3 plasmaSheath = uColor * 1.65 * sheath * flowA * flowB;
+        float alpha = clamp((sheath * 0.76 + core * 0.92) * endCap * uOpacity, 0.0, 0.92);
         if (alpha < 0.008) discard;
         gl_FragColor = vec4((plasmaSheath + hotCore) * endCap, alpha);
       }
@@ -184,7 +184,7 @@ export class VfxRenderer {
   private readonly specterAccretionRings: THREE.Mesh[] = [];
   private readonly specterAccretionMat: THREE.ShaderMaterial;
   private readonly specterDebrisInstanced: THREE.InstancedMesh;
-  private readonly specterForkLines: THREE.Line[] = [];
+  private readonly specterForkLines: THREE.LineSegments[] = [];
   private readonly specterForkBuffers: Float32Array[] = [];
 
   // 6. Instanced Hex Shockwaves, Sparks & DeathRecap Lethal Ring
@@ -249,7 +249,7 @@ export class VfxRenderer {
 
           void main() {
             float r = length(vLocal);
-            if (r > 1.0 || r < 0.52) discard;
+            if (r > 1.0 || r < 0.58) discard;
 
             float ang = atan(vLocal.x, vLocal.y);
             float halfArc = max(0.2, uArcAngle * 0.5);
@@ -259,13 +259,13 @@ export class VfxRenderer {
             float tipTaper = pow(max(0.0001, cos((ang / halfArc) * 1.570796)), 0.65);
             float normSweep = (ang + halfArc) / max(0.01, uArcAngle);
             float lead = smoothstep(uProgress - 0.58, uProgress + 0.15, normSweep);
-            float radialEdge = smoothstep(0.52, 0.87, r) * (1.0 - smoothstep(0.92, 1.0, r));
-            float razorRim = smoothstep(0.86, 0.95, r) * (1.0 - smoothstep(0.96, 1.0, r));
+            float radialEdge = smoothstep(0.58, 0.88, r) * (1.0 - smoothstep(0.93, 1.0, r));
+            float razorRim = smoothstep(0.87, 0.95, r) * (1.0 - smoothstep(0.96, 1.0, r));
 
             float fade = 1.0 - uProgress * uProgress;
-            vec3 hotWhite = vec3(2.1, 2.2, 2.5);
-            vec3 body = (uColor * 1.6 * radialEdge + hotWhite * razorRim * 1.05) * tipTaper;
-            float alpha = clamp((radialEdge * 0.82 + razorRim * 0.95) * tipTaper * (0.38 + 0.62 * lead) * fade, 0.0, 0.92);
+            vec3 hotEdge = vec3(0.22, 0.92, 1.28);
+            vec3 body = (uColor * 0.62 * radialEdge + hotEdge * razorRim * 0.55) * tipTaper;
+            float alpha = clamp((radialEdge * 0.52 + razorRim * 0.72) * tipTaper * (0.38 + 0.62 * lead) * fade, 0.0, 0.68);
             if (alpha < 0.01) discard;
             gl_FragColor = vec4(body, alpha);
           }
@@ -356,12 +356,14 @@ export class VfxRenderer {
         varying vec2 vUv;
         uniform float uTime;
         void main() {
-          float edge = pow(max(0.0001, 1.0 - abs(vUv.x * 2.0 - 1.0)), 2.2);
-          float core = pow(max(0.0001, 1.0 - abs(vUv.x * 2.0 - 1.0)), 6.0);
+          float edge = pow(max(0.0001, 1.0 - abs(vUv.x * 2.0 - 1.0)), 2.4);
+          float core = pow(max(0.0001, 1.0 - abs(vUv.x * 2.0 - 1.0)), 6.2);
           float pulse = 0.75 + 0.3 * sin(vUv.y * 24.0 - uTime * 16.0);
-          float cap = smoothstep(0.0, 0.06, vUv.y) * (1.0 - smoothstep(0.94, 1.0, vUv.y));
+          float cap = smoothstep(0.0, 0.08, vUv.y) * (1.0 - smoothstep(0.92, 1.0, vUv.y));
+          float alpha = edge * 0.78 * cap;
+          if (alpha < 0.01) discard;
           vec3 col = (vec3(0.0, 1.6, 1.45) * edge * pulse + vec3(1.9, 2.2, 2.2) * core) * cap;
-          gl_FragColor = vec4(col, edge * 0.78 * cap);
+          gl_FragColor = vec4(col, alpha);
         }
       `,
     });
@@ -778,10 +780,10 @@ export class VfxRenderer {
     this.specterDebrisInstanced.frustumCulled = false;
     this.specterSingularityGroup.add(this.specterDebrisInstanced);
 
-    // 10 Fierce Jagged 3D Forked Lightning Chains shooting outward from singularity!
+    // 10 Fierce Jagged 3D Forked Lightning Chains shooting outward from singularity (LineSegments => ZERO backtracking lines!)
     for (let i = 0; i < SPECTER_FORK_COUNT; i++) {
-      // Main branch (7 verts) + secondary fork jump (5 verts) = 12 verts
-      const buf = new Float32Array(12 * 3);
+      // Main branch (6 segments = 12 verts) + secondary fork branch (3 segments = 6 verts) = 18 verts
+      const buf = new Float32Array(18 * 3);
       const lGeo = new THREE.BufferGeometry();
       lGeo.setAttribute(
         'position',
@@ -793,7 +795,7 @@ export class VfxRenderer {
         opacity: 0.92,
         toneMapped: false,
       });
-      const line = new THREE.Line(lGeo, lMat);
+      const line = new THREE.LineSegments(lGeo, lMat);
       line.frustumCulled = false;
       this.specterSingularityGroup.add(line);
       this.specterForkLines.push(line);
@@ -873,6 +875,28 @@ export class VfxRenderer {
     );
     this.lethalMarkerRing.visible = false;
     this.root.add(this.lethalMarkerRing);
+  }
+
+  prewarmShaders(): void {
+    this.slashPool[0].mesh.visible = true;
+    this.beamPool[0].coreMesh.visible = true;
+    this.beamPool[0].sheathMesh.visible = true;
+    this.beamPool[0].nodeSphere.visible = true;
+    this.scorchPool[0].visible = true;
+    this.haloSawGroup.visible = true;
+    this.zeroUltGroup.visible = true;
+    this.prismOrbitalGroup.visible = true;
+    this.specterSingularityGroup.visible = true;
+    this.cyberScene.renderer.compile(this.cyberScene.scene, this.cyberScene.camera);
+    this.slashPool[0].mesh.visible = false;
+    this.beamPool[0].coreMesh.visible = false;
+    this.beamPool[0].sheathMesh.visible = false;
+    this.beamPool[0].nodeSphere.visible = false;
+    this.scorchPool[0].visible = false;
+    this.haloSawGroup.visible = false;
+    this.zeroUltGroup.visible = false;
+    this.prismOrbitalGroup.visible = false;
+    this.specterSingularityGroup.visible = false;
   }
 
   reset(): void {
@@ -1073,13 +1097,10 @@ export class VfxRenderer {
     slot.nodeMat.color.setHex(colorHex).multiplyScalar(2.1);
     slot.nodeMat.opacity = 0.95;
 
-    const coreR = Math.max(0.055, width * 0.22);
-    const sheathW = Math.max(0.45, width * 1.65);
+    const sheathW = Math.max(0.42, width * 1.55);
 
-    slot.coreMesh.position.set(mx, my, mz);
-    slot.coreMesh.quaternion.copy(this.quatScratch);
-    slot.coreMesh.scale.set(coreR, len, coreR);
-    slot.coreMesh.visible = true;
+    // Sheath shader includes both tapered hotCore spine + volumetric plasma sheath (zero blocky cylinder ends!)
+    slot.coreMesh.visible = false;
 
     slot.sheathMesh.position.set(mx, my, mz);
     slot.sheathMesh.quaternion.copy(this.quatScratch);
@@ -1087,7 +1108,7 @@ export class VfxRenderer {
     slot.sheathMesh.visible = true;
 
     slot.nodeSphere.position.set(b.x, b.y, b.z);
-    slot.nodeSphere.scale.setScalar(Math.max(0.18, width * 0.42));
+    slot.nodeSphere.scale.setScalar(Math.max(0.16, width * 0.36));
     slot.nodeSphere.visible = true;
   }
 
@@ -1562,29 +1583,42 @@ export class VfxRenderer {
     this.specterDebrisInstanced.count = SPECTER_DEBRIS_COUNT;
     this.specterDebrisInstanced.instanceMatrix.needsUpdate = true;
 
-    // 10 Fierce Jagged 3D Forked Lightning Chains shooting outward from the obsidian core!
+    // 10 Fierce Jagged 3D Forked Lightning Chains shooting outward from the obsidian core (explicit LineSegments pairs!)
     const flickerSeed = Math.floor(elapsed * 22);
     for (let f = 0; f < SPECTER_FORK_COUNT; f++) {
       const buf = this.specterForkBuffers[f];
       const baseAng = (f / SPECTER_FORK_COUNT) * Math.PI * 2 + elapsed * 0.85;
       const maxLen = 5.8 + (f % 3) * 1.65;
 
-      // Main trunk: 7 vertices from r=1.1m out to maxLen
-      let forkOriginX = 0;
-      let forkOriginY = 0;
-      let forkOriginZ = 0;
+      let prevX = Math.cos(baseAng) * 1.1;
+      let prevY = 0.1;
+      let prevZ = Math.sin(baseAng) * 1.1;
 
-      for (let s = 0; s < 7; s++) {
+      let forkOriginX = prevX;
+      let forkOriginY = prevY;
+      let forkOriginZ = prevZ;
+
+      // 6 explicit main trunk segments (verts 0..11)
+      for (let s = 1; s <= 6; s++) {
         const t = s / 6;
         const r = 1.1 + (maxLen - 1.1) * t;
-        const jitter = s === 0 ? 0 : 0.48 * Math.sin((flickerSeed * 13 + f * 17 + s * 29) * 1.7);
-        const jitterY = s === 0 ? 0 : 0.38 * Math.cos((flickerSeed * 11 + f * 23 + s * 19) * 2.1);
+        const jitter = 0.48 * Math.sin((flickerSeed * 13 + f * 17 + s * 29) * 1.7);
+        const jitterY = 0.38 * Math.cos((flickerSeed * 11 + f * 23 + s * 19) * 2.1);
         const px = Math.cos(baseAng) * r - Math.sin(baseAng) * jitter;
         const py = (1 - t) * 0.1 - t * 0.95 + jitterY;
         const pz = Math.sin(baseAng) * r + Math.cos(baseAng) * jitter;
-        buf[s * 3] = px;
-        buf[s * 3 + 1] = py;
-        buf[s * 3 + 2] = pz;
+
+        const pairBase = (s - 1) * 6;
+        buf[pairBase] = prevX;
+        buf[pairBase + 1] = prevY;
+        buf[pairBase + 2] = prevZ;
+        buf[pairBase + 3] = px;
+        buf[pairBase + 4] = py;
+        buf[pairBase + 5] = pz;
+
+        prevX = px;
+        prevY = py;
+        prevZ = pz;
 
         if (s === 3) {
           forkOriginX = px;
@@ -1593,27 +1627,35 @@ export class VfxRenderer {
         }
       }
 
-      // Secondary fork branch: backtracks cleanly to s=3 (vert 7) and forks out at ±0.55 rad (verts 8..11)
-      buf[7 * 3] = buf[5 * 3];
-      buf[7 * 3 + 1] = buf[5 * 3 + 1];
-      buf[7 * 3 + 2] = buf[5 * 3 + 2];
-      buf[8 * 3] = forkOriginX;
-      buf[8 * 3 + 1] = forkOriginY;
-      buf[8 * 3 + 2] = forkOriginZ;
-
+      // 3 explicit secondary fork branch segments starting cleanly from s=3 (verts 12..17)
       const forkAng = baseAng + (f % 2 === 0 ? 0.58 : -0.58);
+      let fPrevX = forkOriginX;
+      let fPrevY = forkOriginY;
+      let fPrevZ = forkOriginZ;
+
       for (let b = 1; b <= 3; b++) {
         const bt = b / 3;
         const fr = 2.6 * bt;
         const fj = 0.32 * Math.sin((flickerSeed * 19 + f * 7 + b * 31) * 2.3);
-        const vIdx = 8 + b;
-        buf[vIdx * 3] = forkOriginX + Math.cos(forkAng) * fr - Math.sin(forkAng) * fj;
-        buf[vIdx * 3 + 1] = forkOriginY - bt * 0.55 + fj * 0.5;
-        buf[vIdx * 3 + 2] = forkOriginZ + Math.sin(forkAng) * fr + Math.cos(forkAng) * fj;
+        const fx = forkOriginX + Math.cos(forkAng) * fr - Math.sin(forkAng) * fj;
+        const fy = forkOriginY - bt * 0.55 + fj * 0.5;
+        const fz = forkOriginZ + Math.sin(forkAng) * fr + Math.cos(forkAng) * fj;
+
+        const pairBase = (6 + (b - 1)) * 6;
+        buf[pairBase] = fPrevX;
+        buf[pairBase + 1] = fPrevY;
+        buf[pairBase + 2] = fPrevZ;
+        buf[pairBase + 3] = fx;
+        buf[pairBase + 4] = fy;
+        buf[pairBase + 5] = fz;
+
+        fPrevX = fx;
+        fPrevY = fy;
+        fPrevZ = fz;
       }
 
       const line = this.specterForkLines[f];
-      line.geometry.setDrawRange(0, 12);
+      line.geometry.setDrawRange(0, 18);
       line.geometry.attributes.position.needsUpdate = true;
     }
   }
