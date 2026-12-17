@@ -1,0 +1,42 @@
+units("m")
+
+# ============================================================================
+# ENEMY 08: INTERCEPTOR (三角翼截击机) — Forward-Swept Delta Fighter + Spine
+# Size: ~1.54m W x 1.46m L x 0.56m H, Hovering at Z = 0.24m..0.80m, Forward: -Y
+# ============================================================================
+
+# Razor-sharp forward-swept W-delta wing airframe (尖锐前掠三角翼高速冲刺机体)
+_delta_wing = extrude2d([
+  ( 0.00, -0.78),
+  ( 0.22, -0.26),
+  ( 0.77, -0.54),
+  ( 0.58,  0.34),
+  ( 0.18,  0.66),
+  (-0.18,  0.66),
+  (-0.58,  0.34),
+  (-0.77, -0.54),
+  (-0.22, -0.26)
+], 0.36, 0.44)
+  | bevel(vertical, 0.02, segs=1)
+  | mat("interceptor_dark", color=(0.11, 0.12, 0.17), metallic=0.86, roughness=0.26)
+
+# Elevated Central Booster Spine (中央推进脊线) + underbelly keel
+_central_spine = loft([
+  (0.24, [(-0.08, -0.44), (0.08, -0.44), (0.12, 0.56), (-0.12, 0.56)]),
+  (0.42, [(-0.16, -0.62), (0.16, -0.62), (0.20, 0.68), (-0.20, 0.68)]),
+  (0.66, [(-0.09, -0.34), (0.09, -0.34), (0.14, 0.64), (-0.14, 0.64)]),
+  (0.80, [(-0.03,  0.04), (0.03,  0.04), (0.05, 0.60), (-0.05, 0.60)])
+], segs=8) | mat("interceptor_steel", color=(0.30, 0.34, 0.42), metallic=0.88, roughness=0.22)
+
+# Blazing crimson cockpit canopy wedge + rear thruster afterburner core
+_canopy_and_burners = loft([
+  (0.50, [(-0.07, -0.48), (0.07, -0.48), (0.10, -0.10), (-0.10, -0.10)]),
+  (0.67, [(-0.04, -0.32), (0.04, -0.32), (0.06, -0.04), (-0.06, -0.04)])
+], segs=8)
+  | add(box(0.24, 0.10, 0.14, at=(0, 0.66, 0.50)))
+  | add(box(1.40, 0.045, 0.035, at=(0, -0.32, 0.40)))
+  | mat("crimson_afterburn", color=(1.0, 0.12, 0.24), emissive=(1.0, 0.08, 0.20), emissive_strength=3.6)
+
+enemy_interceptor = _delta_wing
+  | add(_central_spine)
+  | add(_canopy_and_burners)

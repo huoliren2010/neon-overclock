@@ -1,0 +1,44 @@
+units("m")
+
+# ============================================================================
+# PROP 13: HOLO_CACHE (全息神赐秘匣) — Ritual Cyber Chest + Folded Lids + Crystal
+# Nodes: cache_chest, holo_diamond (Grounded at Z = 0.00m .. 1.24m)
+# ============================================================================
+
+# --- 1. CACHE_CHEST (Trapezoidal reliquary base + parted angular folded top lids) ---
+_chest_base = loft([
+  (0.00, [(-0.56, -0.38), (0.56, -0.38), (0.64, -0.24), (0.64, 0.24), (0.56, 0.38), (-0.56, 0.38), (-0.64, 0.24), (-0.64, -0.24)]),
+  (0.46, [(-0.60, -0.42), (0.60, -0.42), (0.68, -0.28), (0.68, 0.28), (0.60, 0.42), (-0.60, 0.42), (-0.68, 0.28), (-0.68, -0.28)]),
+  (0.56, [(-0.52, -0.36), (0.52, -0.36), (0.60, -0.22), (0.60, 0.22), (0.52, 0.36), (-0.52, 0.36), (-0.60, 0.22), (-0.60, -0.22)])
+], segs=8) | mat("cache_obsidian", color=(0.10, 0.11, 0.16), metallic=0.86, roughness=0.26)
+
+_shrine_well = box(0.46, 0.48, 0.24, at=(0, 0, 0.52))
+  | mat("holo_cyan", color=(0.12, 0.96, 1.0), emissive=(0.05, 0.92, 1.0), emissive_strength=3.6)
+
+# Folded Angular Vault Lid Wings (带折角顶盖) flanking the open glowing shrine cradle
+_lid_wing_r = loft([
+  (0.52, [(0.26, -0.34), (0.58, -0.34), (0.58, 0.34), (0.26, 0.34)]),
+  (0.76, [(0.36, -0.30), (0.68, -0.30), (0.68, 0.30), (0.36, 0.30)]),
+  (0.90, [(0.22, -0.22), (0.46, -0.22), (0.46, 0.22), (0.22, 0.22)])
+], segs=8) | mat("holo_gold", color=(0.92, 0.72, 0.24), metallic=0.92, roughness=0.20)
+_folded_lids = _lid_wing_r | mirror(x)
+
+# Front & back ceremonial clasp crests
+_clasp = box(0.32, 0.90, 0.14, at=(0, 0, 0.34))
+  | mat("holo_gold", color=(0.92, 0.72, 0.24), metallic=0.92, roughness=0.20)
+
+cache_chest = _chest_base
+  | cut(_shrine_well)
+  | add(_folded_lids)
+  | add(_clasp)
+
+# --- 2. HOLO_DIAMOND (Hovering Ritual Diamond Crystal rising above the open lid) ---
+holo_diamond = revolve([
+  (0.00, 0.64),
+  (0.20, 0.92),
+  (0.14, 0.98),
+  (0.22, 1.04),
+  (0.00, 1.28)
+], segs=6)
+  | mat("holo_cyan", color=(0.12, 0.96, 1.0), emissive=(0.05, 0.92, 1.0), emissive_strength=3.6)
+  | pivot("center")

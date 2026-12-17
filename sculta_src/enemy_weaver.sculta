@@ -1,0 +1,44 @@
+units("m")
+
+# ============================================================================
+# ENEMY 09: WEAVER (结界织网柱) — Tri-Prong Canted Laser Beacon Obelisk Tower
+# Nodes: beacon_pillars, weaver_core (~1.88m tall, ~1.06m footprint, Z=0..1.88m)
+# ============================================================================
+
+# --- 1. BEACON_PILLARS (Tri-star anchor base + 3 canted tall laser beacon spires) ---
+_base_ring = cyl(0.46, 0.14, segs=6, z0=0.00)
+  | inset(top, 0.10, depth=-0.05)
+  | mat("weaver_obsidian", color=(0.10, 0.12, 0.16), metallic=0.86, roughness=0.28)
+  | mat("laser_emerald", color=(0.10, 1.0, 0.58), emissive=(0.05, 0.96, 0.52), emissive_strength=3.5, faces="inner")
+
+# Single canted angular obelisk pillar leaning outward then inward toward top spire
+_one_pillar = loft([
+  (0.08, [(0.24, -0.08), (0.40, -0.08), (0.40, 0.08), (0.24, 0.08)]),
+  (0.96, [(0.36, -0.07), (0.52, -0.07), (0.52, 0.07), (0.36, 0.07)]),
+  (1.72, [(0.18, -0.05), (0.30, -0.05), (0.30, 0.05), (0.18, 0.05)]),
+  (1.88, [(0.14, -0.02), (0.18, -0.02), (0.18, 0.02), (0.14, 0.02)])
+], segs=8) | mat("weaver_steel", color=(0.26, 0.30, 0.36), metallic=0.88, roughness=0.24)
+
+# Inner glowing laser-emitter strip along each pillar
+_emitter_strip = loft([
+  (0.44, [(0.30, -0.028), (0.37, -0.028), (0.37, 0.028), (0.30, 0.028)]),
+  (1.56, [(0.20, -0.022), (0.27, -0.022), (0.27, 0.022), (0.20, 0.022)])
+], segs=8) | mat("laser_emerald", color=(0.10, 1.0, 0.58), emissive=(0.05, 0.96, 0.52), emissive_strength=3.5)
+
+_pillar_unit = _one_pillar | add(_emitter_strip)
+
+beacon_pillars = _base_ring
+  | add(_pillar_unit)
+  | add(_pillar_unit | rot(0, 0, 120))
+  | add(_pillar_unit | rot(0, 0, 240))
+
+# --- 2. WEAVER_CORE (Central Suspended Hexagonal Laser Relay Node) ---
+weaver_core = revolve([
+  (0.0,  0.66),
+  (0.16, 1.02),
+  (0.10, 1.14),
+  (0.16, 1.26),
+  (0.0,  1.62)
+], segs=6)
+  | mat("laser_emerald", color=(0.10, 1.0, 0.58), emissive=(0.05, 0.96, 0.52), emissive_strength=3.5)
+  | pivot("center")

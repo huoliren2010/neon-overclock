@@ -1,0 +1,41 @@
+units("m")
+
+# ============================================================================
+# TACTICAL 14: DRONE_BIT (浮游脉冲翼子机) — ~0.46m Twin-Pronged Pulse Funnel
+# Centered around (0, 0, 0), Forward: -Y (glTF +Z), Size: ~0.38m W x 0.46m L x 0.13m H
+# ============================================================================
+
+# Streamlined Twin-Pronged Forward-Forked Airframe (尖锐流线型双叉浮游炮小飞机)
+_fork_wing = extrude2d([
+  ( 0.032, -0.04),
+  ( 0.045, -0.25),
+  ( 0.085, -0.18),
+  ( 0.190,  0.08),
+  ( 0.140,  0.20),
+  ( 0.055,  0.14),
+  ( 0.000,  0.21),
+  (-0.055,  0.14),
+  (-0.140,  0.20),
+  (-0.190,  0.08),
+  (-0.085, -0.18),
+  (-0.045, -0.25),
+  (-0.032, -0.04)
+], -0.022, 0.022)
+  | mat("bit_titanium", color=(0.34, 0.40, 0.48), metallic=0.88, roughness=0.22)
+
+# Faceted dorsal/ventral diamond fuselage spine
+_bit_fuselage = loft([
+  (-0.065, [(-0.04, -0.05), (0.04, -0.05), (0.05, 0.14), (-0.05, 0.14)]),
+  ( 0.000, [(-0.07, -0.09), (0.07, -0.09), (0.08, 0.19), (-0.08, 0.19)]),
+  ( 0.065, [(-0.04, -0.05), (0.04, -0.05), (0.05, 0.14), (-0.05, 0.14)])
+], segs=8) | mat("bit_obsidian", color=(0.09, 0.11, 0.15), metallic=0.86, roughness=0.28)
+
+# Blazing cyan plasma pulse emitter nestled in the twin-prong fork + rear micro-thruster
+_pulse_emitter = box(0.072, 0.16, 0.036, at=(0, -0.10, 0))
+  | add(box(0.055, 0.06, 0.045, at=(0, 0.18, 0)))
+  | mat("bit_cyan", color=(0.05, 0.95, 1.0), emissive=(0.0, 0.92, 1.0), emissive_strength=3.6)
+
+drone_bit = _fork_wing
+  | add(_bit_fuselage)
+  | add(_pulse_emitter)
+  | pivot("center")

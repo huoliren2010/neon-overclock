@@ -1,0 +1,96 @@
+units("m")
+
+# ============================================================================
+# BOSS 10: OMEGA-CORE (主脑奥米茄) — Diameter ~4.84m Monumental Raid Boss
+# Exact 4 Nodes: central_core, inner_aegis_ring, outer_cannon_ring, crown_spire
+# ============================================================================
+
+# --- 1. CENTRAL_CORE (Multi-faceted Octagonal Hovering Reactor Core, D ~ 1.56m) ---
+_octa_core = revolve([
+  (0.00, 0.62),
+  (0.46, 0.96),
+  (0.74, 1.36),
+  (0.60, 1.50),
+  (0.74, 1.64),
+  (0.46, 2.04),
+  (0.00, 2.38)
+], segs=8) | mat("omega_obsidian", color=(0.09, 0.08, 0.13), metallic=0.88, roughness=0.24)
+
+_equator_blaze = revolve([
+  (0.00, 1.39),
+  (0.78, 1.45),
+  (0.78, 1.55),
+  (0.00, 1.61)
+], segs=8) | mat("omega_crimson", color=(1.0, 0.14, 0.22), emissive=(1.0, 0.08, 0.18), emissive_strength=3.8)
+
+central_core = _octa_core
+  | add(_equator_blaze)
+  | pivot((0, 0, 1.50))
+
+# --- 2. INNER_AEGIS_RING (3-Gap Segmented Heavy Armor Defense Ring, D ~ 2.84m) ---
+# i % 6 in {0..3} -> thick armor shield block (R=1.42), {4..5} -> deep tactical gap (R=1.13)
+def aegis_r(i) = 1.42 - 0.29 * floor((i % 6) / 4)
+
+_aegis_outer = [
+  (aegis_r(i) * cos(2 * pi * i / 18), aegis_r(i) * sin(2 * pi * i / 18))
+  for i in range(18)
+]
+_aegis_hole = [
+  (1.03 * cos(2 * pi * i / 9), 1.03 * sin(2 * pi * i / 9))
+  for i in range(9)
+]
+
+inner_aegis_ring = extrude2d(_aegis_outer, 1.26, 1.74, holes=[_aegis_hole])
+  | mat("omega_gold", color=(0.88, 0.66, 0.22), metallic=0.90, roughness=0.22)
+  | mat("omega_crimson", color=(1.0, 0.14, 0.22), emissive=(1.0, 0.08, 0.18), emissive_strength=3.8, faces="hole")
+  | pivot((0, 0, 1.50))
+
+# --- 3. OUTER_CANNON_RING (6-Cannon Prismatic Orbital Ring, D ~ 4.84m) ---
+# 18-vertex outer profile directly integrates 6 radially protruding prismatic cannon housings!
+def cannon_ring_r(i) = 2.30 - 0.28 * min(1, i % 3)
+
+_ring_outer = [
+  (cannon_ring_r(i) * cos(2 * pi * i / 18), cannon_ring_r(i) * sin(2 * pi * i / 18))
+  for i in range(18)
+]
+_ring_hole = [
+  (1.76 * cos(2 * pi * i / 12), 1.76 * sin(2 * pi * i / 12))
+  for i in range(12)
+]
+
+_orbital_ring = extrude2d(_ring_outer, 1.35, 1.65, holes=[_ring_hole])
+  | mat("omega_obsidian", color=(0.09, 0.08, 0.13), metallic=0.88, roughness=0.24)
+
+# 6 blazing crimson prismatic rail-cannon muzzles at 60-deg intervals (extending to R=2.45m -> D=4.90m)
+_cannon_muzzle = cyl(0.095, 0.32, segs=4, axis=x, at=(2.29, 0, 1.50))
+  | mat("omega_crimson", color=(1.0, 0.14, 0.22), emissive=(1.0, 0.08, 0.18), emissive_strength=3.8)
+
+_six_muzzles = [_cannon_muzzle | rot(0, 0, 60 * k) for k in range(6)]
+
+outer_cannon_ring = _orbital_ring
+  | add(_six_muzzles)
+  | pivot((0, 0, 1.50))
+
+# --- 4. CROWN_SPIRE (Top Hovering Rotating Royal Crown Spire, Z = 2.48..3.48m) ---
+def crown_pt(i, r_out, r_in) = (
+  (r_out - (r_out - r_in) * (i % 2)) * cos(2 * pi * i / 12),
+  (r_out - (r_out - r_in) * (i % 2)) * sin(2 * pi * i / 12)
+)
+
+_star_crown = loft([
+  (2.56, [crown_pt(i, 0.44, 0.26) for i in range(12)]),
+  (2.86, [crown_pt(i, 0.74, 0.34) for i in range(12)]),
+  (3.10, [crown_pt(i, 0.58, 0.22) for i in range(12)])
+], segs=12) | mat("omega_gold", color=(0.88, 0.66, 0.22), metallic=0.90, roughness=0.22)
+
+_imperial_spire = revolve([
+  (0.00, 2.46),
+  (0.30, 2.72),
+  (0.18, 2.98),
+  (0.24, 3.12),
+  (0.00, 3.48)
+], segs=6) | mat("omega_crimson", color=(1.0, 0.14, 0.22), emissive=(1.0, 0.08, 0.18), emissive_strength=3.8)
+
+crown_spire = _star_crown
+  | add(_imperial_spire)
+  | pivot((0, 0, 2.90))

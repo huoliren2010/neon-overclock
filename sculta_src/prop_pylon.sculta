@@ -1,0 +1,49 @@
+units("m")
+
+# ============================================================================
+# PROP 11: PYLON (全息服务器高塔柱) — 6.00m Tall Cyberpunk Server Obelisk
+# Grounded at Z = 0.00m .. 6.00m, Footprint ~1.44m x 1.44m
+# ============================================================================
+
+def hex_xy(r) = [
+  (r * cos(2 * pi * i / 6), r * sin(2 * pi * i / 6))
+  for i in range(6)
+]
+
+# Stepped hexagonal server pedestal + tall monolith shaft up to 6.00m (V=42, ultra-clean!)
+_tower_shaft = loft([
+  (0.00, hex_xy(0.74)),
+  (0.35, hex_xy(0.70)),
+  (0.50, hex_xy(0.48)),
+  (1.00, hex_xy(0.44)),
+  (5.10, hex_xy(0.36)),
+  (5.55, hex_xy(0.22)),
+  (6.00, hex_xy(0.03))
+], segs=6) | mat("pylon_obsidian", color=(0.08, 0.10, 0.14), metallic=0.86, roughness=0.28)
+
+# 2 Stacked Glowing Neon Cyan Ring Slots + Top Magenta Beacon Ring (发光环槽位)
+_ring_slot = cyl(0.49, 0.16, segs=6)
+  | mat("pylon_cyan", color=(0.05, 0.94, 1.0), emissive=(0.0, 0.92, 1.0), emissive_strength=3.6)
+
+_top_beacon = cyl(0.32, 0.18, segs=6, at=(0, 0, 5.28))
+  | mat("pylon_magenta", color=(1.0, 0.16, 0.72), emissive=(1.0, 0.08, 0.66), emissive_strength=3.6)
+
+# 3 Radial Hollow Perforated Cooling Fin Blades at 120 deg (镂空散热片)
+_fin_blade = extrude2d([
+  (0.30, 1.35),
+  (0.68, 1.55),
+  (0.58, 4.15),
+  (0.28, 4.30)
+], -0.04, 0.04, holes=[
+  [(0.43, 1.68), (0.58, 1.76), (0.55, 2.52), (0.43, 2.58)],
+  [(0.41, 3.05), (0.53, 3.12), (0.50, 3.92), (0.41, 3.98)]
+])
+  | rot(90, 0, 0)
+  | mat("pylon_titanium", color=(0.28, 0.34, 0.42), metallic=0.88, roughness=0.24)
+
+_three_fins = [_fin_blade | rot(0, 0, 120 * k) for k in range(3)]
+
+prop_pylon = _tower_shaft
+  | add(_ring_slot, at=[(0, 0, 1.08), (0, 0, 4.55)])
+  | add(_top_beacon)
+  | add(_three_fins)

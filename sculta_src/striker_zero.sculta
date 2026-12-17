@@ -1,0 +1,102 @@
+units("m")
+
+# ============================================================================
+# STRIKER 01: ZERO-PULSE (零式·脉冲) — Streamlined Twin-Wing Cyber-Assassin
+# Nodes: chassis, visor_head, blade_wing_l, blade_wing_r, thruster_pack
+# Forward: -Y (glTF +Z), Up: +Z (glTF +Y), Grounded at Z = 0.00m
+# ============================================================================
+
+# --- 1. CHASSIS (Grounded digitigrade stance + forward-leaning razor chest) ---
+_leg_r = loft([
+  (0.00, [(0.09, -0.23), (0.26, -0.21), (0.25, 0.13), (0.08, 0.11)]),
+  (0.16, [(0.10, -0.13), (0.22, -0.12), (0.22, 0.10), (0.10, 0.09)]),
+  (0.46, [(0.10,  0.02), (0.23,  0.02), (0.23, 0.17), (0.10, 0.17)]),
+  (0.80, [(0.04, -0.10), (0.19, -0.10), (0.18, 0.08), (0.04, 0.08)])
+], segs=8) | mat("obsidian_armor", color=(0.09, 0.11, 0.15), metallic=0.86, roughness=0.28)
+_legs = _leg_r | mirror(x)
+
+# Unified pelvis + forward-leaning sharp-angled chest + broad V-shoulders
+_torso = loft([
+  (0.72, [(-0.15, -0.13), (0.15, -0.13), (0.20,  0.02), (0.12, 0.13), (-0.12, 0.13), (-0.20,  0.02)]),
+  (0.94, [(-0.12, -0.17), (0.12, -0.17), (0.18,  0.00), (0.10, 0.12), (-0.10, 0.12), (-0.18,  0.00)]),
+  (1.18, [(-0.18, -0.37), (0.18, -0.37), (0.36, -0.05), (0.21, 0.15), (-0.21, 0.15), (-0.36, -0.05)]),
+  (1.37, [(-0.13, -0.22), (0.13, -0.22), (0.27, -0.02), (0.15, 0.13), (-0.15, 0.13), (-0.27, -0.02)])
+], segs=8)
+  | inset(top, 0.045, depth=-0.03)
+  | mat("obsidian_armor", color=(0.09, 0.11, 0.15), metallic=0.86, roughness=0.28)
+  | mat("neon_cyan", color=(0.05, 0.94, 1.0), emissive=(0.0, 0.92, 1.0), emissive_strength=3.5, faces="inner")
+
+# Blazing cyan chest prow reactor blade
+_chest_prow = loft([
+  (1.02, [(-0.045, -0.20), (0.045, -0.20), (0.07, -0.08), (-0.07, -0.08)]),
+  (1.20, [(-0.050, -0.42), (0.050, -0.42), (0.09, -0.18), (-0.09, -0.18)]),
+  (1.34, [(-0.040, -0.26), (0.040, -0.26), (0.07, -0.12), (-0.07, -0.12)])
+], segs=8) | mat("neon_cyan", color=(0.05, 0.94, 1.0), emissive=(0.0, 0.92, 1.0), emissive_strength=3.5)
+
+chassis = _torso
+  | add(_legs)
+  | add(_chest_prow)
+
+# --- 2. VISOR_HEAD (Wedge Cyber-Visor Helmet, clear 20mm neck gap at z=1.39..1.64) ---
+_helm = extrude2d([
+  (0.00, -0.32),
+  (0.15, -0.05),
+  (0.10,  0.22),
+  (-0.10, 0.22),
+  (-0.15, -0.05)
+], 1.40, 1.60)
+  | inset(top, 0.035, depth=0.045)
+  | mat("titanium_plate", color=(0.36, 0.42, 0.50), metallic=0.88, roughness=0.22)
+
+_visor = extrude2d([
+  (0.00, -0.35),
+  (0.16, -0.08),
+  (0.08, -0.04),
+  (-0.08, -0.04),
+  (-0.16, -0.08)
+], 1.46, 1.53)
+  | mat("neon_cyan", color=(0.05, 0.94, 1.0), emissive=(0.0, 0.92, 1.0), emissive_strength=3.5)
+
+visor_head = _helm
+  | add(_visor)
+  | pivot((0, -0.06, 1.40))
+
+# --- 3 & 4. BLADE_WING_L & BLADE_WING_R (Symmetric Swept High-Freq Plasma Wings) ---
+def make_blade_wing(s) = (
+  extrude2d([
+    (0.00, -0.06),
+    (s * 0.24, 0.04),
+    (s * 0.58, 0.34),
+    (s * 0.50, 0.43),
+    (s * 0.12, 0.18),
+    (0.00, 0.06)
+  ], -0.022, 0.022)
+    | mat("titanium_plate", color=(0.36, 0.42, 0.50), metallic=0.88, roughness=0.22)
+) | add(
+  extrude2d([
+    (s * 0.10, -0.04),
+    (s * 0.48,  0.09),
+    (s * 0.86,  0.44),
+    (s * 0.56,  0.35),
+    (s * 0.16,  0.03)
+  ], -0.011, 0.011)
+    | mat("neon_cyan", color=(0.05, 0.94, 1.0), emissive=(0.0, 0.92, 1.0), emissive_strength=3.5)
+) | rot(34, -20 * s, 12 * s) | move(s * 0.39, 0.14, 1.21)
+
+blade_wing_r = make_blade_wing(1)  | pivot(( 0.39, 0.14, 1.21))
+blade_wing_l = make_blade_wing(-1) | pivot((-0.39, 0.14, 1.21))
+
+# --- 5. THRUSTER_PACK (Dorsal Dual Vector Jet Thruster Pack, 1 connected solid) ---
+_pack_housing = loft([
+  (0.98, [(-0.16, 0.18), (0.16, 0.18), (0.20, 0.34), (-0.20, 0.34)]),
+  (1.20, [(-0.19, 0.18), (0.19, 0.18), (0.23, 0.40), (-0.23, 0.40)]),
+  (1.34, [(-0.13, 0.18), (0.13, 0.18), (0.16, 0.31), (-0.16, 0.31)])
+], segs=8) | mat("titanium_plate", color=(0.36, 0.42, 0.50), metallic=0.88, roughness=0.22)
+
+_nozzle_flame = cone(0.072, 0.028, 0.24, segs=6)
+  | rot(-48, 0, 0)
+  | mat("neon_cyan", color=(0.05, 0.94, 1.0), emissive=(0.0, 0.92, 1.0), emissive_strength=3.5)
+
+thruster_pack = _pack_housing
+  | add(_nozzle_flame, at=[(-0.11, 0.34, 1.06), (0.11, 0.34, 1.06)])
+  | pivot((0, 0.20, 1.18))

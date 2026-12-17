@@ -1,0 +1,40 @@
+units("m")
+
+# ============================================================================
+# ENEMY 06: SNIPER (菱形磁轨哨兵) — Elongated Diamond Turret & Split Railgun
+# Size: ~1.90m L x 0.86m W x 1.06m H, Hovering at Z = 0.12m..1.06m, Forward: -Y
+# ============================================================================
+
+# Elongated sharp diamond hover-turret body (aft section y = -0.22..+0.72)
+_diamond_hull = loft([
+  (0.12, [(0.00,  0.04), (0.14,  0.24), (0.00, 0.44), (-0.14,  0.24)]),
+  (0.56, [(0.00, -0.28), (0.43,  0.22), (0.00, 0.72), (-0.43,  0.22)]),
+  (0.86, [(0.00, -0.18), (0.26,  0.22), (0.00, 0.56), (-0.26,  0.22)]),
+  (1.06, [(0.00,  0.02), (0.10,  0.22), (0.00, 0.38), (-0.10,  0.22)])
+], segs=8) | mat("sniper_slate", color=(0.13, 0.12, 0.18), metallic=0.86, roughness=0.26)
+
+# Dorsal sniper targeting optic lens
+_scope_eye = cyl(0.065, 0.24, segs=6, axis=y, at=(0, -0.08, 0.90))
+  | mat("rail_magenta", color=(1.0, 0.12, 0.68), emissive=(1.0, 0.05, 0.62), emissive_strength=3.6)
+
+# Super-long forward SPLIT Twin-Railgun Barrels (超长前端分裂磁轨炮管, y = -1.18m..+0.08m!)
+_rail_r = extrude2d([
+  (0.055,  0.10),
+  (0.145,  0.06),
+  (0.125, -1.04),
+  (0.075, -1.18),
+  (0.055, -1.04)
+], 0.52, 0.66)
+  | mat("rail_titanium", color=(0.36, 0.38, 0.46), metallic=0.90, roughness=0.20)
+_split_rails = _rail_r | mirror(x)
+
+# Glowing magnetic accelerator plasma coils bridging the breech & glowing inner rail strips
+_breech_coil = box(0.24, 0.22, 0.09, at=(0, -0.26, 0.59))
+  | add(box(0.22, 0.06, 0.08, at=(0, -0.52, 0.59)))
+  | add(box(0.20, 0.05, 0.07, at=(0, -0.78, 0.59)))
+  | mat("rail_magenta", color=(1.0, 0.12, 0.68), emissive=(1.0, 0.05, 0.62), emissive_strength=3.6)
+
+enemy_sniper = _diamond_hull
+  | add(_scope_eye)
+  | add(_split_rails)
+  | add(_breech_coil)

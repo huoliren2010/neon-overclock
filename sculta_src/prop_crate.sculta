@@ -1,0 +1,36 @@
+units("m")
+
+# ============================================================================
+# PROP 12: CRATE (可破坏数据晶匣) — ~1.10m Chamfered Supply Crate + Recessed Core
+# Grounded at Z = 0.00m .. 1.10m, Size: 1.10m x 1.10m x 1.10m
+# ============================================================================
+
+# Heavy chamfered outer protective frame (带斜切角护框)
+_exo_frame = box(1.10, 1.10, 1.10, z0=0.00)
+  | bevel(all, 0.11, segs=1)
+  | mat("crate_armor", color=(0.14, 0.17, 0.22), metallic=0.86, roughness=0.28)
+
+# Recessed cavities on top + all 4 sides exposing the embedded glowing data-energy core (嵌面能源核)
+_cavity_z = box(0.58, 0.58, 1.16, at=(0, 0, 0.55))
+  | mat("crate_cyan", color=(0.05, 0.95, 1.0), emissive=(0.0, 0.92, 1.0), emissive_strength=3.5)
+_cavity_x = box(1.16, 0.54, 0.54, at=(0, 0, 0.55))
+  | mat("crate_cyan", color=(0.05, 0.95, 1.0), emissive=(0.0, 0.92, 1.0), emissive_strength=3.5)
+_cavity_y = box(0.54, 1.16, 0.54, at=(0, 0, 0.55))
+  | mat("crate_cyan", color=(0.05, 0.95, 1.0), emissive=(0.0, 0.92, 1.0), emissive_strength=3.5)
+
+# Solid inner energy crystal block filling the recessed windows (0.04m inset from outer 1.10m face!)
+_energy_core = box(1.02, 1.02, 1.02, at=(0, 0, 0.55))
+  | bevel(all, 0.08, segs=1)
+  | mat("crate_cyan", color=(0.05, 0.95, 1.0), emissive=(0.0, 0.92, 1.0), emissive_strength=3.5)
+
+# Diagonal locking cross-bars across the top face so 51-deg top-down reads instantly as a cyber crate
+_top_strap = box(0.82, 0.11, 0.07, at=(0, 0, 1.075))
+  | rot(0, 0, 45)
+  | mat("crate_titanium", color=(0.34, 0.40, 0.48), metallic=0.88, roughness=0.22)
+
+prop_crate = _exo_frame
+  | cut(_cavity_z)
+  | cut(_cavity_x)
+  | cut(_cavity_y)
+  | add(_energy_core)
+  | add(_top_strap)

@@ -1,0 +1,65 @@
+units("m")
+
+# ============================================================================
+# ENEMY 05: HULK (重盾冲撞体) — Wide Hexagonal Heavy Shield & Twin Siege Rams
+# Size: ~1.72m W x 1.54m D x 1.56m H, Grounded at Z = 0.00m, Forward: -Y
+# ============================================================================
+
+# Grounded twin heavy armored stomper treads
+_tread_r = loft([
+  (0.00, [(0.16, -0.34), (0.54, -0.34), (0.54, 0.44), (0.16, 0.44)]),
+  (0.42, [(0.14, -0.26), (0.48, -0.26), (0.48, 0.38), (0.14, 0.38)])
+], segs=8) | mat("hulk_iron", color=(0.12, 0.13, 0.16), metallic=0.85, roughness=0.32)
+_treads = _tread_r | mirror(x)
+
+# Massive wide hexagonal heavy juggernaut hull & dark titanium top cap with narrow crimson reactor vent seams
+_hex_core = loft([
+  (0.36, [(-0.42, -0.44), (0.42, -0.44), (0.64, -0.04), (0.44, 0.48), (-0.44, 0.48), (-0.64, -0.04)]),
+  (1.02, [(-0.52, -0.60), (0.52, -0.60), (0.76, -0.06), (0.52, 0.56), (-0.52, 0.56), (-0.76, -0.06)]),
+  (1.52, [(-0.36, -0.38), (0.36, -0.38), (0.56,  0.00), (0.38, 0.40), (-0.38, 0.40), (-0.56,  0.00)])
+], segs=8)
+  | inset(top, 0.09, depth=-0.04)
+  | mat("hulk_armor", color=(0.14, 0.16, 0.21), metallic=0.88, roughness=0.26)
+  | mat("hulk_iron", color=(0.08, 0.09, 0.12), metallic=0.88, roughness=0.30, faces="inner")
+  | mat("magma_neon", color=(1.0, 0.08, 0.18), emissive=(1.0, 0.05, 0.16), emissive_strength=3.2, faces="rim")
+
+_vent_slit = box(0.065, 0.36, 0.04)
+  | mat("magma_neon", color=(1.0, 0.08, 0.18), emissive=(1.0, 0.05, 0.16), emissive_strength=3.2)
+
+# Frontal hexagonal sloped siege shield plate with glowing ram-visor slit
+_front_shield = loft([
+  (0.22, [(-0.46, -0.56), (0.46, -0.56), (0.60, -0.38), (-0.60, -0.38)]),
+  (0.92, [(-0.54, -0.66), (0.54, -0.66), (0.68, -0.44), (-0.68, -0.44)]),
+  (1.42, [(-0.38, -0.46), (0.38, -0.46), (0.50, -0.30), (-0.50, -0.30)])
+], segs=8) | mat("hulk_iron", color=(0.12, 0.13, 0.16), metallic=0.85, roughness=0.32)
+
+_shield_visor = box(0.76, 0.10, 0.10, at=(0, -0.63, 0.96))
+  | mat("magma_neon", color=(1.0, 0.28, 0.04), emissive=(1.0, 0.22, 0.02), emissive_strength=3.5)
+
+# Twin Flanking Siege Battering Rams (两侧攻城撞角) jutting forward to y = -0.88m!
+_ram_r = extrude2d([
+  (0.54,  0.14),
+  (0.86, -0.10),
+  (0.82, -0.62),
+  (0.62, -0.88),
+  (0.52, -0.58),
+  (0.56, -0.16)
+], 0.68, 1.06)
+  | mat("hulk_armor", color=(0.22, 0.24, 0.29), metallic=0.86, roughness=0.26)
+
+_ram_tip_r = extrude2d([
+  (0.82, -0.56),
+  (0.64, -0.90),
+  (0.53, -0.62),
+  (0.68, -0.52)
+], 0.74, 1.00)
+  | mat("magma_neon", color=(1.0, 0.28, 0.04), emissive=(1.0, 0.22, 0.02), emissive_strength=3.5)
+
+_siege_rams = (_ram_r | add(_ram_tip_r)) | mirror(x)
+
+enemy_hulk = _hex_core
+  | add(_vent_slit, at=[(-0.16, 0.02, 1.54), (0.16, 0.02, 1.54)])
+  | add(_treads)
+  | add(_front_shield)
+  | add(_shield_visor)
+  | add(_siege_rams)
