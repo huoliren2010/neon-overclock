@@ -225,6 +225,70 @@ export function rollUpgradeCards(sim: GameSim): UpgradeCard[] {
   return sim.currentCards;
 }
 
+export function buildCardByTargetId(sim: GameSim, targetId: string, seq: number): UpgradeCard {
+  if (targetId in EVOLVED_WEAPONS) {
+    const evo = EVOLVED_WEAPONS[targetId as EvolvedWeaponId];
+    const baseDef = BASE_WEAPONS[evo.baseWeaponId];
+    const branch = baseDef.evolutions[0] === evo.id ? 'A' : 'B';
+    return {
+      uid: `evo_${evo.id}_${seq}`,
+      kind: 'weapon_evo',
+      targetId: evo.id,
+      baseWeaponId: evo.baseWeaponId,
+      nextLevel: 6,
+      title: evo.name,
+      subtitle: `超频进化 · ${baseDef.name} 分支 ${branch}`,
+      desc: `${evo.desc} ${evo.lockNotice}`,
+      lockedSiblingId: evo.siblingId,
+      lockedSiblingName: evo.siblingName,
+      lockWarning: evo.lockNotice,
+    };
+  }
+  if (targetId in BASE_WEAPONS) {
+    const bId = targetId as BaseWeaponId;
+    const def = BASE_WEAPONS[bId];
+    const slot = sim.weapons.find((w) => w.baseId === bId);
+    const nextLv = slot ? Math.min(5, slot.level + 1) : 1;
+    return {
+      uid: `${slot ? 'wup' : 'wnew'}_${bId}_${nextLv}_${seq}`,
+      kind: slot ? 'weapon_up' : 'weapon_new',
+      targetId: bId,
+      nextLevel: nextLv,
+      title: def.name,
+      subtitle: slot ? `武器升级 Lv.${slot.level} → Lv.${nextLv}` : '新武器挂载 Lv.1',
+      desc: def.desc,
+    };
+  }
+  if (targetId in PASSIVES) {
+    const pId = targetId as PassiveId;
+    const pDef = PASSIVES[pId];
+    const cur = sim.passives[pId] ?? 0;
+    const nextLv = Math.min(pDef.maxLevel, cur + 1);
+    return {
+      uid: `p_${pId}_${nextLv}_${seq}`,
+      kind: 'passive',
+      targetId: pId,
+      nextLevel: nextLv,
+      title: pDef.name,
+      subtitle: cur > 0 ? `义体插件 Lv.${cur} → Lv.${nextLv}` : '新义体插件 Lv.1',
+      desc: pDef.desc,
+    };
+  }
+  const fbs = buildFallbackCards(seq);
+  return fbs.find((f) => f.targetId === targetId) ?? fbs[0];
+}
+
+export function forceUpgradeCardsOnSim(sim: GameSim, targetIds: string[]): UpgradeCard[] {
+  const seq = ++sim.cardRollSeq;
+  sim.eligibleEvoWeapons = getEligibleEvolutionBaseWeapons(sim);
+  const cards = targetIds.map((tid) => buildCardByTargetId(sim, tid, seq));
+  const firstEvo = cards.find((c) => c.kind === 'weapon_evo');
+  sim.activeEvoBaseWeaponId = firstEvo?.baseWeaponId ?? null;
+  sim.currentCards = cards;
+  sim.pendingLevelUp = true;
+  return cards;
+}
+
 export function switchEvoWeapon(sim: GameSim, targetBaseWeaponId: BaseWeaponId): boolean {
   if (!sim.pendingLevelUp || sim.currentCards.length < 3) return false;
   if (!sim.eligibleEvoWeapons.includes(targetBaseWeaponId)) return false;

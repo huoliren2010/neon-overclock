@@ -11,11 +11,12 @@ import {
   SHOP_ITEMS,
   ShopItemId,
 } from '../data/save';
-import { BaseWeaponId, HeroId } from '../data/types';
-import { BASE_WEAPONS, getWeaponDisplayName, SYNERGIES } from '../data/weapons';
+import { BaseWeaponId, HeroId, PassiveId, UpgradeCard } from '../data/types';
+import { BASE_WEAPONS, getWeaponDisplayName, SYNERGIES, SYNERGY_LIST } from '../data/weapons';
 import { CyberScene } from '../render/cyberScene';
+import { ModelRegistry } from '../render/modelLoader';
 import { GameSim } from '../sim/gameSim';
-import { SkillPreviewAnimator } from './skillPreview';
+import { PreviewBindEntry, SkillPreviewAnimator } from './skillPreview';
 
 export type ScreenMode = 'title' | 'charselect' | 'shop' | 'playing';
 
@@ -39,7 +40,7 @@ function formatClock(sec: number): string {
 export class GameUiController {
   private screen: ScreenMode = 'title';
   private paused = false;
-  private readonly previewAnimator = new SkillPreviewAnimator();
+  private readonly previewAnimator: SkillPreviewAnimator;
 
   // Virtual floating joystick state
   private joyActive = false;
@@ -82,8 +83,10 @@ export class GameUiController {
     private readonly save: SaveDataV1,
     private readonly audio: SynthAudioEngine,
     private readonly cyberScene: CyberScene,
+    models: ModelRegistry,
     private readonly cb: HudCallbacks
   ) {
+    this.previewAnimator = new SkillPreviewAnimator(models);
     this.buildDomSkeleton();
     this.bindTouchJoystick();
     this.renderStaticScreens();
@@ -880,6 +883,82 @@ export class GameUiController {
     }
   }
 
+  private computeCardSynergyBadge(
+    card: UpgradeCard
+  ): { kind: 'activate' | 'component'; label: string } | null {
+    for (const syn of SYNERGY_LIST) {
+      if (this.sim.activeSynergies.has(syn.id)) continue;
+      if (syn.exclusiveHeroId && syn.exclusiveHeroId !== this.sim.heroId) continue;
+
+      const cardBaseWeapon =
+        card.kind === 'weapon_evo'
+          ? card.baseWeaponId
+          : card.kind === 'weapon_new' || card.kind === 'weapon_up'
+            ? (card.targetId as BaseWeaponId)
+            : undefined;
+
+      const touchesWeapon = Boolean(syn.requiredWeapon && cardBaseWeapon === syn.requiredWeapon);
+      const touchesPassive = Boolean(
+        card.kind === 'passive' &&
+          syn.requiredPassives?.some((r) => r.id === (card.targetId as PassiveId))
+      );
+
+      if (!touchesWeapon && !touchesPassive) continue;
+
+      // Check if selecting this card right now fulfills all requirements for syn!
+      let weaponOk = true;
+      if (syn.requiredWeapon) {
+        const minLv = syn.requiredWeaponMinLv ?? 1;
+        const slot = this.sim.weapons.find((w) => w.baseId === syn.requiredWeapon);
+        const afterLv =
+          cardBaseWeapon === syn.requiredWeapon
+            ? card.kind === 'weapon_evo'
+              ? 6
+              : (card.nextLevel ?? (slot ? slot.level + 1 : 1))
+            : slot
+              ? slot.evolved
+                ? 6
+                : slot.level
+              : 0;
+        if (afterLv < minLv) weaponOk = false;
+      }
+
+      let passivesOk = true;
+      if (syn.requiredPassives) {
+        for (const req of syn.requiredPassives) {
+          const cur = this.sim.passives[req.id] ?? 0;
+          const afterLv =
+            card.kind === 'passive' && card.targetId === req.id
+              ? (card.nextLevel ?? cur + 1)
+              : cur;
+          if (afterLv < req.minLv) {
+            passivesOk = false;
+            break;
+          }
+        }
+      }
+
+      if (weaponOk && passivesOk) {
+        return {
+          kind: 'activate',
+          label:
+            this.lang === 'zh'
+              ? `✦ 选后激活联动：【${syn.name}】`
+              : `✦ Activates Synergy: [${syn.name}]`,
+        };
+      }
+
+      return {
+        kind: 'component',
+        label:
+          this.lang === 'zh'
+            ? `◇ 联动组件：【${syn.name}】`
+            : `◇ Synergy Component: [${syn.name}]`,
+      };
+    }
+    return null;
+  }
+
   private renderLevelUpModal(): void {
     const t = UI_TEXT[this.lang];
     const elig = this.sim.eligibleEvoWeapons;
@@ -902,6 +981,11 @@ export class GameUiController {
     const cardsHtml = this.sim.currentCards
       .map((card, idx) => {
         const isEvo = card.kind === 'weapon_evo';
+        const nextLv = card.nextLevel ?? (isEvo ? 6 : 1);
+        const synBadge = this.computeCardSynergyBadge(card);
+        const synHtml = synBadge
+          ? `<div class="up-synergy-badge is-${synBadge.kind}">${synBadge.label}</div>`
+          : '';
         const lockHtml =
           isEvo && card.lockedSiblingName
             ? `<div class="up-lock-notice">选择后本局锁定，永久放弃『${card.lockedSiblingName}』</div>`
@@ -913,9 +997,16 @@ export class GameUiController {
             data-testid="upgrade-card-${idx}"
             data-card-idx="${idx}"
           >
-            <canvas class="skill-preview-canvas" width="220" height="88" data-preview-target="${card.targetId}"></canvas>
+            <canvas
+              class="skill-preview-canvas"
+              width="384"
+              height="176"
+              data-preview-target="${card.targetId}"
+              data-preview-level="${nextLv}"
+            ></canvas>
             <div class="up-card-sub">${card.subtitle}</div>
             <div class="up-card-title">${card.title}</div>
+            ${synHtml}
             <div class="up-card-desc">${card.desc}</div>
             ${lockHtml}
           </button>
@@ -934,13 +1025,17 @@ export class GameUiController {
       </div>
     `;
 
-    // Bind 2s dynamic looping Canvas skill previews!
-    const previewEntries: Array<{ canvas: HTMLCanvasElement; targetId: string }> = [];
+    // Bind Shared Single-Context True 3D Sculta Mini-Dojo skill previews!
+    const previewEntries: PreviewBindEntry[] = [];
     this.elLevelUpModal.querySelectorAll('.skill-preview-canvas').forEach((el) => {
       const c = el as HTMLCanvasElement;
-      previewEntries.push({ canvas: c, targetId: c.dataset.previewTarget ?? 'w_glaive' });
+      previewEntries.push({
+        canvas: c,
+        targetId: c.dataset.previewTarget ?? 'w_glaive',
+        nextLevel: Number(c.dataset.previewLevel ?? '1') || 1,
+      });
     });
-    this.previewAnimator.bind(previewEntries);
+    this.previewAnimator.bind(previewEntries, this.sim.heroId);
 
     this.elLevelUpModal.querySelectorAll('[data-evo-base]').forEach((btn) => {
       btn.addEventListener('click', () => {

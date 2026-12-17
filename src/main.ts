@@ -9,6 +9,7 @@ import { ModelRegistry } from './render/modelLoader';
 import { VfxRenderer } from './render/vfxRenderer';
 import { WorldRenderer } from './render/worldRenderer';
 import { FIXED_DT, GameSim, SimInput } from './sim/gameSim';
+import { forceUpgradeCardsOnSim } from './sim/upgrades';
 import { GameUiController, ScreenMode } from './ui/hud';
 
 export interface NeonDebugApi {
@@ -18,6 +19,7 @@ export interface NeonDebugApi {
   setScreen(mode: ScreenMode): void;
   startRun(heroId?: HeroId): void;
   setHero(heroId: HeroId): void;
+  forceUpgradeCards(targetIds: string[]): void;
   debugStepFrames(frames: number, input?: SimInput, autoResolveModals?: boolean): number;
   spawnBenchSwarm(count: number): { spawned: number; avgWorkMs: number; drawCalls: number };
   getDiagnostics(): {
@@ -112,7 +114,7 @@ async function bootstrap(): Promise<void> {
   let dashQueued = false;
   let ultQueued = false;
 
-  const ui = new GameUiController(uiRoot, sim, save, audio, cyberScene, {
+  const ui = new GameUiController(uiRoot, sim, save, audio, cyberScene, models, {
     onStartRun(heroId) {
       startNewRun(heroId);
     },
@@ -281,6 +283,13 @@ async function bootstrap(): Promise<void> {
       ui.setScreen('playing');
       renderFrame(FIXED_DT);
     },
+    forceUpgradeCards(targetIds: string[]) {
+      if (ui.getScreen() !== 'playing') {
+        ui.setScreen('playing');
+      }
+      forceUpgradeCardsOnSim(sim, targetIds);
+      ui.syncModals();
+    },
     debugStepFrames(
       frames: number,
       input: SimInput = { moveX: 0, moveZ: 0 },
@@ -292,11 +301,15 @@ async function bootstrap(): Promise<void> {
       const t0 = performance.now();
       for (let i = 0; i < frames; i++) {
         if (autoResolveModals) {
-          if (sim.pendingLevelUp) sim.chooseUpgrade(0);
-          if (sim.pendingChestReward) sim.claimChestReward();
+          while (sim.pendingLevelUp) sim.chooseUpgrade(0);
+          while (sim.pendingChestReward) sim.claimChestReward();
         }
         if (!ui.isPaused()) {
           sim.step(input, FIXED_DT);
+        }
+        if (autoResolveModals) {
+          while (sim.pendingLevelUp) sim.chooseUpgrade(0);
+          while (sim.pendingChestReward) sim.claimChestReward();
         }
         renderFrame(FIXED_DT);
       }
